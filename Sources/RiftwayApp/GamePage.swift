@@ -393,6 +393,7 @@ private struct AdvancedTab: View {
     @Bindable var library: LibraryModel
     let playSettings: () -> Void
     let trash: () -> Void
+    @State private var interfacePrograms = false
 
     var body: some View {
         if let store = entry.game.store { storeBody(store) } else { bottleBody }
@@ -464,7 +465,13 @@ private struct AdvancedTab: View {
                 Text(entry.interfacePrograms.isEmpty ? "Elige primero qué abre Jugar."
                      : "Como la escala de Windows: si las letras se ven chicas en una pantalla Retina, súbelo. Aplica a \(entry.interfacePrograms.joined(separator: ", ")) al volver a abrirlo.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Button("Configurar Jugar…", action: playSettings)
+                HStack {
+                    Button("Programas del tamaño…") { interfacePrograms = true }
+                        .disabled(entry.record.options.appDPI == nil)
+                        .help(entry.record.options.appDPI == nil ? "Elige primero un tamaño." : "A qué programas de la botella aplica el tamaño.")
+                    Button("Configurar Jugar…", action: playSettings)
+                }
+                .sheet(isPresented: $interfacePrograms) { InterfaceProgramsView(entry: entry, library: library) }
             }
             .disabled(library.running.contains(entry.id))
             PerformanceBlock(entry: entry, library: library)

@@ -281,6 +281,36 @@ let installedSystemReg = #"""
         #expect(library.entry(at: root)?.game.customLaunch == .command(path: #"C:\G\G.exe"#, arguments: "-flag"))
     }
 
+    @Test func theInterfaceSizeReachesTheProgramsBesideTheLauncher() throws {
+        let fake = try FakePrefix()
+        defer { fake.remove() }
+        let home = RiftwayHome(root: fake.root.appendingPathComponent("home"), bridges: fake.root.appendingPathComponent("bridges"))
+        let library = Library(home: home)
+        let root = home.bottles.appendingPathComponent("g")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: fake.prefix, to: root.appendingPathComponent("prefix"))
+        let folder = root.appendingPathComponent("prefix/drive_c/Games/G")
+        try FileManager.default.createDirectory(at: folder.appendingPathComponent("Python"), withIntermediateDirectories: true)
+        for file in ["g_launcher.exe", "Window.exe", "unins000.exe", "notes.txt", "Python/python.exe"] {
+            FileManager.default.createFile(atPath: folder.appendingPathComponent(file).path, contents: Data())
+        }
+        try library.save(BottleRecord(name: "G", runtimeVersion: "rw-1", created: Date(), options: GameOptions()), in: root)
+        try library.save(Game(id: "g", name: "G", primary: .executable(#"C:\Games\G\g_launcher.exe"#),
+                              programs: [.executable(#"C:\Games\G\Python\python.exe"#)]), in: root)
+        let entry = try #require(library.entry(at: root))
+        // The launcher's own window comes from Window.exe; no uninstaller, no subfolders.
+        #expect(entry.interfacePrograms == ["g_launcher.exe", "Window.exe"])
+        #expect(entry.interfaceCandidates == ["g_launcher.exe", "Window.exe", "python.exe"])
+
+        // The player's list is the one that counts, also without a program of the folder.
+        var record = entry.record
+        record.options.appDPI = (192, ["g_launcher.exe", "Other.exe"])
+        try library.save(record, in: root)
+        let chosen = try #require(library.entry(at: root))
+        #expect(chosen.interfacePrograms == ["g_launcher.exe", "Other.exe"])
+        #expect(chosen.interfaceCandidates == ["g_launcher.exe", "Other.exe", "Window.exe", "python.exe"])
+    }
+
     @Test func linksMustUseTheGamesSchemeAndCommandsRun() throws {
         let fake = try FakePrefix()
         defer { fake.remove() }

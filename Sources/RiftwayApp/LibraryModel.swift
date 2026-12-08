@@ -572,6 +572,13 @@ final class LibraryModel {
         setOptions(entry) { $0.appDPI = dpi.map { ($0, programs) } }
     }
 
+    /// The programs the chosen interface size applies to; empty goes back to
+    /// the default ones (the profile's, or the primary program and those beside it).
+    func setInterfacePrograms(_ entry: LibraryEntry, _ programs: [String]) {
+        guard let dpi = entry.record.options.appDPI?.dpi else { return }
+        setOptions(entry) { $0.appDPI = (dpi, programs.isEmpty ? entry.defaultInterfacePrograms : programs) }
+    }
+
     /// The programs a frame rate limit applies to: nil for the bottle's own
     /// game (the whole bottle), its profile's programs for a launcher's game.
     func frameRatePrograms(_ entry: LibraryEntry) -> [String]? {

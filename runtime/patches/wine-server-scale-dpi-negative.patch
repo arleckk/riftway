@@ -1,0 +1,30 @@
+server: scale DPI coordinates with signed arithmetic.
+
+scale_dpi() multiplies an int by unsigned DPIs and divides the unsigned result, so a
+negative coordinate wraps around when two DPIs differ: -1645 from 144 to 96 DPI gives
+29825064. WINE_APP_DPI makes those DPIs differ, and then WindowFromPoint() misses every
+window on a display with negative coordinates: a WinForms button there never fires Click
+(FF7FS launcher, with an external display above the Mac's). The clicks work once the
+window is on the primary display.
+
+Riftway, offered under LGPL-2.1-or-later like Wine.
+
+--- a/server/user.h
++++ b/server/user.h
+@@ -230,10 +230,14 @@
+     return (x >= rect->left && x < rect->right && y >= rect->top && y < rect->bottom);
+ }
+ 
++/* Riftway: signed arithmetic. With unsigned DPIs a negative coordinate wrapped around,
++ * so a point on a display left of or above the primary one left the desktop. */
+ static inline int scale_dpi( int val, unsigned int dpi_from, unsigned int dpi_to )
+ {
+-    if (val >= 0) return (val * dpi_to + (dpi_from / 2)) / dpi_from;
+-    return (val * dpi_to - (dpi_from / 2)) / dpi_from;
++    long long num = (long long)val * dpi_to, den = dpi_from;
++
++    if (val >= 0) return (num + den / 2) / den;
++    return (num - den / 2) / den;
+ }
+ 
+ static inline void scale_dpi_rect( struct rectangle *rect, unsigned int dpi_from, unsigned int dpi_to )

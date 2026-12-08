@@ -1051,3 +1051,81 @@ struct PlaySettingsView: View {
         }
     }
 }
+
+/// Which of the bottle's programs the interface size reaches: Wine gives the
+/// DPI to the programs named, and a launcher often draws its window from
+/// another program than the one Play opens.
+struct InterfaceProgramsView: View {
+    let entry: LibraryEntry
+    let library: LibraryModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var candidates: [String]
+    @State private var chosen: Set<String>
+    @State private var added = ""
+
+    init(entry: LibraryEntry, library: LibraryModel) {
+        self.entry = entry
+        self.library = library
+        _candidates = State(initialValue: entry.interfaceCandidates)
+        _chosen = State(initialValue: Set(entry.interfacePrograms.map { $0.lowercased() }))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("A qué programas aplica el tamaño").font(.title3.weight(.semibold))
+            Text("Solo los programas marcados se dibujan al tamaño elegido. Si un lanzador abre su ventana desde otro programa, márcalo también.")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(candidates, id: \.self) { name in
+                        Toggle(name, isOn: Binding(
+                            get: { chosen.contains(name.lowercased()) },
+                            set: { if $0 { chosen.insert(name.lowercased()) } else { chosen.remove(name.lowercased()) } }))
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(maxHeight: 220)
+            HStack {
+                TextField("Otro programa, como Juego.exe", text: $added)
+                    .onSubmit(add)
+                Button("Agregar", action: add).disabled(!canAdd)
+            }
+            Text("Solo el nombre del archivo: vale para ese programa esté en la carpeta que esté. Cambia al volver a abrirlo.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Button("Restablecer") {
+                    candidates = entry.interfaceCandidates
+                    chosen = Set(entry.defaultInterfacePrograms.map { $0.lowercased() })
+                }
+                Spacer()
+                Button("Cancelar") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Guardar") {
+                    library.setInterfacePrograms(entry, candidates.filter { chosen.contains($0.lowercased()) })
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(chosen.isEmpty)
+            }
+        }
+        .padding(22)
+        .frame(width: 460)
+    }
+
+    private var addedName: String {
+        let name = added.trimmingCharacters(in: .whitespaces)
+        return name.split(whereSeparator: { $0 == "\\" || $0 == "/" }).last.map(String.init) ?? name
+    }
+
+    private var canAdd: Bool {
+        addedName.lowercased().hasSuffix(".exe") && !addedName.contains(";") && !addedName.contains(":")
+    }
+
+    private func add() {
+        guard canAdd else { return }
+        let name = addedName
+        if !candidates.contains(where: { $0.lowercased() == name.lowercased() }) { candidates.append(name) }
+        chosen.insert(name.lowercased())
+        added = ""
+    }
+}

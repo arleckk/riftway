@@ -160,14 +160,43 @@ public struct LibraryEntry: Sendable, Equatable, Identifiable {
     /// The sizes the player can give the interface, as Windows' scaling.
     public static let interfaceDPIs = [96, 144, 192]
 
-    /// The programs an interface size applies to: those the player or the
-    /// profile named (Steam's webhelper draws its window), or the primary program's file.
+    /// The programs an interface size applies to: the list the player made, or
+    /// else `defaultInterfacePrograms`. Wine gives the DPI only to the programs named.
     public var interfacePrograms: [String] {
         if let programs = record.options.appDPI?.programs, !programs.isEmpty { return programs }
-        if let programs = (bottleProfile ?? profile)?.appDPI?.programs, !programs.isEmpty { return programs }
+        return defaultInterfacePrograms
+    }
+
+    /// The programs the profile names (Steam's webhelper draws its window), or
+    /// else the primary program's file and the programs beside it: a launcher
+    /// often opens its window from another program of its folder (FF7FS's
+    /// launcher starts PhoenixDown.exe).
+    public var defaultInterfacePrograms: [String] {
+        if let named = (bottleProfile ?? profile)?.appDPI?.programs, !named.isEmpty { return named }
         guard let path = game.primary?.windowsPath,
               let file = path.split(whereSeparator: { $0 == "\\" || $0 == "/" }).last else { return [] }
-        return [String(file)]
+        return [String(file)] + siblingPrograms(of: path)
+    }
+
+    /// What the player can choose from for the interface size: the programs it
+    /// applies to, the default ones, and the game's other programs.
+    public var interfaceCandidates: [String] {
+        let others = game.programs.compactMap { $0.windowsPath?.split(whereSeparator: { $0 == "\\" || $0 == "/" }).last }
+        var seen = Set<String>()
+        return (interfacePrograms + defaultInterfacePrograms + others.map(String.init))
+            .filter { seen.insert($0.lowercased()).inserted }
+    }
+
+    /// The other `.exe` files in a program's folder, without uninstallers.
+    func siblingPrograms(of windowsPath: String) -> [String] {
+        let bottle = Bottle(name: id, prefix: root.appendingPathComponent("prefix").path, backend: .wine(wine: "/usr/bin/false"))
+        guard let file = bottle.unixURL(forWindowsPath: windowsPath),
+              let names = try? FileManager.default.contentsOfDirectory(atPath: file.deletingLastPathComponent().path)
+        else { return [] }
+        return names.filter {
+            let name = $0.lowercased()
+            return name.hasSuffix(".exe") && !name.hasPrefix("unins") && name != file.lastPathComponent.lowercased()
+        }.sorted { $0.lowercased() < $1.lowercased() }
     }
 
     /// The interface's DPI without the player's choice: its profile's, or Wine's 96.
