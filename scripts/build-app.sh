@@ -60,6 +60,12 @@ cp app/Launchers/*.png app/Launchers/NOTICE.md "$APP/Contents/Resources/Launcher
 mkdir -p "$APP/Contents/Resources/Profiles"
 cp profiles/*.json "$APP/Contents/Resources/Profiles/"
 
+# The linker's debug map names each object file by its path on the build
+# machine (/Users/<name>/…): strip it from what ships. A reused input helper
+# keeps its bytes (and its Accessibility permission).
+strip -S "$APP/Contents/MacOS/Riftway" "$APP/Contents/Helpers/riftway-shim" "$APP/Contents/Helpers/riftway"
+[ -n "${INPUT_HELPER_FROM:-}" ] || strip -S "$INPUT/Contents/MacOS/Riftway Input"
+
 if [ "$IDENTITY" = "-" ]; then
     sign() { codesign --force --sign - --timestamp=none "$@"; }
 else
