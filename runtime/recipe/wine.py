@@ -69,6 +69,9 @@ RIFTWAY_PATCHES = [
     ('wine-append-args.patch', '06639b15acdadcd5c35a78ffb5c8fe84eb698ac758217007dd0b7794deae283f'),
     # Signed DPI scaling: WINE_APP_DPI programs miss windows at negative coordinates (FF7FS launcher).
     ('wine-server-scale-dpi-negative.patch', '874999c4f5ffc553269e6bc6e25172f73ed8638b2540c0941b6b3f8a3c250e93'),
+    # DirectComposition in software: devices, visuals, surfaces and swap chains composed
+    # into the window (Edge WebView2's launchers; with dxmt-composition-swapchain.patch).
+    ('wine-dcomp.patch', 'ae0165567c43e0a663890178c0b7d3a9c3e24e2171cc1572173cfcbcbeafb60e'),
 ]
 # A string each patch adds, checked in the patched tree: a patch that silently did not
 # apply fails the build instead of shipping without it.
@@ -87,6 +90,7 @@ APPLIED = {
     'wine-h264-nv12-last.patch': ('dlls/winegstreamer/video_decoder.c', 'Offering NV12 output format last'),
     'wine-append-args.patch': ('dlls/kernelbase/process.c', 'RIFTWAY_APPEND_ARGS'),
     'wine-server-scale-dpi-negative.patch': ('server/user.h', 'long long num = (long long)val * dpi_to'),
+    'wine-dcomp.patch': ('dlls/dcomp/compose.c', 'IRiftwayCompositionSwapChain'),
 }
 BUILD_PATH = '/build/riftway'
 # PE modules carry this date instead of the build's (runtime/sources.lock.json).

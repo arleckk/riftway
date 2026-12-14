@@ -187,6 +187,37 @@ tengan alguna. `rw-0.1.4-spike` se desinstaló; ninguna botella lo usaba.
    `--in-process-gpu` la interfaz se ve. Probado primero con `kernelbase.dll` recompilado
    sobre `rw-0.1.10` y luego con el runtime completo.
 
+   **WebView2 sin pantalla (`rw-0.1.14`, 2026-12-14).** Los launchers con Edge WebView2
+   (Operation Phoenix Down, Ascension, EA, Epic) fallaban: su proceso de GPU llama
+   `DCompositionCreateDevice3` y `DCompositionCreateDevice`, y el `dcomp.dll` de Wine solo
+   tenía stubs; con dispositivos reales, `IDXGIFactory2::CreateSwapChainForComposition`
+   respondía `E_NOTIMPL` (Chromium: "Restarting GPU process due to unrecoverable error") y
+   tras seis reinicios del proceso de GPU el navegador terminaba ("GPU process isn't usable").
+   Dos parches propios:
+   - `runtime/patches/wine-dcomp.patch`: DirectComposition en software. Dispositivos
+     (`IDCompositionDevice`, `IDCompositionDesktopDevice`, `IDCompositionDevice3`), destinos por
+     HWND, visuales (árbol, offsets, transformaciones 2D, recorte rectangular, opacidad),
+     superficies y superficies virtuales (`BeginDraw` da una textura D3D11; `EndDraw` la lee) y
+     swap chains como contenido; `Commit` compone en un DIB y lo pinta en la ventana con
+     `GdiAlphaBlend`, y un hilo vuelve a componer cuando un swap chain de composición presenta.
+     Sin animaciones, efectos ni esquinas redondeadas (devuelven `E_NOTIMPL` con FIXME). Prueba
+     de Wine en `dlls/dcomp/tests` (89 pruebas, 0 fallas con el `dxgi.dll` de abajo).
+   - `runtime/patches/dxmt-composition-swapchain.patch`: `CreateSwapChainForComposition` en el
+     `dxgi.dll` de DXMT (solo dispositivos D3D11; un búfer y lectura a memoria en cada
+     `Present`). El swap chain ofrece a `dcomp.dll` la interfaz privada
+     `IRiftwayCompositionSwapChain` (`{468fc18f-7f1a-4bf3-a960-8e8b83ad9106}`): el último cuadro
+     y un evento que avisa cuando presenta.
+
+   Como en Steam, lo que el proceso de GPU dibuja en la ventana del launcher no se ve, así que
+   `RuntimeEnvironment` agrega siempre `msedgewebview2.exe=--in-process-gpu` a
+   `RIFTWAY_APPEND_ARGS` (salvo que un perfil le dé otros argumentos a ese programa). Probado
+   el 2026-12-14 con `dcomp.dll` y `dxgi.dll` recompilados sobre `rw-0.1.13` en la botella de
+   Operation Phoenix Down (WebView2 159): sin minidumps nuevos de Crashpad, `msedgewebview2.exe`
+   vivo y la interfaz del launcher visible; sin `--in-process-gpu` tampoco hay fallas, pero la
+   ventana queda negra. La interacción (clics) no se ha probado. Falta compilar y ensamblar el
+   runtime completo: `assemble.py` revisa las cadenas de los dos parches en `dcomp.dll`
+   (x86_64 e i386) y en el `dxgi.dll` de DXMT.
+
 ---
 
 ## 1. Entradas fijadas y herramientas

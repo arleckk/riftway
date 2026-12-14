@@ -123,6 +123,19 @@ func profileJSON(_ extra: String = "", status: String = "playable", match: Strin
         #expect(env["WINEDLLOVERRIDES"]?.contains("xinput1_3=n,b") == true)
     }
 
+    @Test func webView2RunsItsGPUInProcessUnlessAProfileSaysOtherwise() {
+        let make = { (options: GameOptions) in
+            RuntimeEnvironment.make(runtime: WineRuntime(root: "/rt"), bottleRoot: URL(fileURLWithPath: "/b"),
+                                    prefix: URL(fileURLWithPath: "/b/prefix"), options: options)[GameProfile.appendArgsVariable]
+        }
+        #expect(make(GameOptions()) == "msedgewebview2.exe=--in-process-gpu")
+        var options = GameOptions()
+        options.environment[GameProfile.appendArgsVariable] = "b.exe=-x"
+        #expect(make(options) == "b.exe=-x;msedgewebview2.exe=--in-process-gpu")
+        options.environment[GameProfile.appendArgsVariable] = "MSEdgeWebView2.exe=--disable-gpu"
+        #expect(make(options) == "MSEdgeWebView2.exe=--disable-gpu")
+    }
+
     @Test func settingsFileCarriesTheIdentityAndTheProfile() throws {
         let profile = try GameProfile.load(profileJSON(#"""
             , "registry": {"HKCU/Software/Studio/The Game": {"DirectX11Use": "1", "Count": "dword:00000002"}},
