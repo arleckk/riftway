@@ -98,6 +98,9 @@ Pendiente:
   `build/release/<versión>` como borrador `v<versión>`; publicarlo es un paso aparte.
   Mientras no haya release, GitHub responde 404 y la app dice que todavía no hay versiones.
 - Publicar el código fuente y los parches de cada runtime distribuido (R10, LGPL).
+  Las fuentes van en su propia release, `sources-<runtime>` (pre-release, nunca
+  "latest"), y las notas de `v<versión>` la enlazan: `publish-release.sh --source`.
+  Para rw-0.1.14 ya está publicada (`sources-rw-0.1.14`).
 - R1 y R4 (Developer ID, notarización, moverse a Aplicaciones) cuando haya cuenta.
 - Actualizaciones delta del runtime (hoy se descarga completo).
 
