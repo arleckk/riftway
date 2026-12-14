@@ -1,0 +1,105 @@
+diff --git a/src/gallium/auxiliary/nir/tgsi_to_nir.c b/src/gallium/auxiliary/nir/tgsi_to_nir.c
+index 7d7b672..5961d41 100644
+--- a/src/gallium/auxiliary/nir/tgsi_to_nir.c
++++ b/src/gallium/auxiliary/nir/tgsi_to_nir.c
+@@ -1099,7 +1099,7 @@ get_sampler_var(struct ttn_compile *c, int binding,
+       const struct glsl_type *type =
+          glsl_sampler_type(dim, is_shadow, is_array, base_type);
+       var = nir_variable_create(c->build.shader, nir_var_uniform, type,
+-                                "sampler");
++                                "ttn_sampler") /* Riftway spike: "sampler" clashes with MSL's type */;
+       var->data.binding = binding;
+       var->data.explicit_binding = true;
+ 
+diff --git a/src/gallium/drivers/zink/zink_context.c b/src/gallium/drivers/zink/zink_context.c
+index 14f9e64..91ce48b 100644
+--- a/src/gallium/drivers/zink/zink_context.c
++++ b/src/gallium/drivers/zink/zink_context.c
+@@ -5431,7 +5431,7 @@ zink_context_create(struct pipe_screen *pscreen, void *priv, unsigned flags)
+    ctx->gfx_pipeline_state.dyn_state2.vertices_per_patch = 1;
+    ctx->gfx_pipeline_state.uses_dynamic_stride = screen->info.have_EXT_extended_dynamic_state ||
+                                                  screen->info.have_EXT_vertex_input_dynamic_state;
+-#if defined(MVK_VERSION)
++#if 1 /* Riftway spike: MoltenVK through winevulkan */
+    ctx->gfx_pipeline_state.uses_dynamic_stride = ctx->gfx_pipeline_state.uses_dynamic_stride && screen->have_dynamic_state_vertex_input_binding_stride;
+ #endif
+    ctx->compute_pipeline_state.dirty = true;
+diff --git a/src/gallium/drivers/zink/zink_program_state.hpp b/src/gallium/drivers/zink/zink_program_state.hpp
+index 17770d0..7ca7b37 100644
+--- a/src/gallium/drivers/zink/zink_program_state.hpp
++++ b/src/gallium/drivers/zink/zink_program_state.hpp
+@@ -142,7 +142,7 @@ zink_get_gfx_pipeline(struct zink_context *ctx,
+          state->final_hash ^= state->vertex_hash;
+       /* even if dynamic stride is available, it may not be usable with the current pipeline */
+       if (DYNAMIC_STATE != ZINK_NO_DYNAMIC_STATE)
+-#if defined(MVK_VERSION)
++#if 1 /* Riftway spike: MoltenVK through winevulkan */
+          if (screen->have_dynamic_state_vertex_input_binding_stride)
+ #endif
+          uses_dynamic_stride = check_vertex_strides(ctx);
+diff --git a/src/gallium/drivers/zink/zink_resource.c b/src/gallium/drivers/zink/zink_resource.c
+index 01ead5c..3745e66 100644
+--- a/src/gallium/drivers/zink/zink_resource.c
++++ b/src/gallium/drivers/zink/zink_resource.c
+@@ -367,7 +367,7 @@ check_ici(struct zink_screen *screen, VkImageCreateInfo *ici, uint64_t modifier)
+       image_props = props2.imageFormatProperties;
+       if (screen->info.have_EXT_host_image_copy && ici->usage & VK_IMAGE_USAGE_HOST_TRANSFER_BIT_EXT)
+          optimalDeviceAccess = hic.optimalDeviceAccess;
+-#if defined(MVK_VERSION)
++#if 1 /* Riftway spike: MoltenVK through winevulkan */
+       // MoltenVK cannot allocate a depth buffer with VK_IMAGE_USAGE_HOST_TRANSFER_BIT_EXT
+       // As hic.identicalMemoryLayout is set, it is not needed?
+       if (screen->info.have_EXT_host_image_copy && ici->usage & VK_IMAGE_USAGE_HOST_TRANSFER_BIT_EXT && hic.identicalMemoryLayout)
+@@ -2455,7 +2455,7 @@ overwrite:
+       // This is a known limitation of MoltenVK.
+       // See https://github.com/KhronosGroup/MoltenVK/blob/master/Docs/MoltenVK_Runtime_UserGuide.md#known-moltenvk-limitations
+ 
+-       || screen->instance_info->have_MVK_moltenvk
++       || screen->instance_info->have_MVK_moltenvk || screen->info.driver_props.driverID == VK_DRIVER_ID_MOLTENVK
+ #endif
+       ) {
+       VkDeviceSize size = box->width;
+diff --git a/src/gallium/drivers/zink/zink_screen.c b/src/gallium/drivers/zink/zink_screen.c
+index 58f1f74..6a51aed 100644
+--- a/src/gallium/drivers/zink/zink_screen.c
++++ b/src/gallium/drivers/zink/zink_screen.c
+@@ -721,7 +721,7 @@ zink_init_screen_caps(struct zink_screen *screen)
+          modes &= ~BITFIELD_BIT(MESA_PRIM_TRIANGLE_FAN);
+       caps->supported_prim_modes = modes;
+    }
+-#if defined(MVK_VERSION)
++#if 1 /* Riftway spike: MoltenVK through winevulkan */
+    caps->fbfetch = 0;
+ #else
+    caps->fbfetch = 1;
+diff --git a/src/mesa/state_tracker/st_pbo.c b/src/mesa/state_tracker/st_pbo.c
+index a2151c9..28b60bb 100644
+--- a/src/mesa/state_tracker/st_pbo.c
++++ b/src/mesa/state_tracker/st_pbo.c
+@@ -559,7 +559,13 @@ create_fs(struct st_context *st, bool download,
+                             .src_type = nir_type,
+                             .image_dim = GLSL_SAMPLER_DIM_BUF);
+    } else {
++      /* Riftway spike: an integer destination needs an integer output (Metal checks the type). */
++      nir_alu_type out_type =
++         (conversion == ST_PBO_CONVERT_UINT || conversion == ST_PBO_CONVERT_SINT_TO_UINT) ? nir_type_uint32 :
++         (conversion == ST_PBO_CONVERT_SINT || conversion == ST_PBO_CONVERT_UINT_TO_SINT) ? nir_type_int32 :
++         nir_type_float32;
+       nir_store_output(&b, result, nir_imm_int(&b, 0),
++                       .src_type = out_type,
+                        .io_semantics.location = FRAG_RESULT_COLOR);
+    }
+ 
+diff --git a/src/mesa/state_tracker/st_pbo_compute.c b/src/mesa/state_tracker/st_pbo_compute.c
+index e9db114..1874730 100644
+--- a/src/mesa/state_tracker/st_pbo_compute.c
++++ b/src/mesa/state_tracker/st_pbo_compute.c
+@@ -640,7 +640,7 @@ create_conversion_shader(struct st_context *st, enum pipe_texture_target target,
+    b.shader->info.num_ssbos = 1;
+    b.shader->num_uniforms = 2;
+    nir_variable_create(b.shader, nir_var_mem_ssbo, glsl_array_type(glsl_float_type(), 0, 4), "ssbo");
+-   nir_variable *sampler = nir_variable_create(b.shader, nir_var_uniform, st_pbo_sampler_type_for_target(target, ST_PBO_CONVERT_FLOAT), "sampler");
++   nir_variable *sampler = nir_variable_create(b.shader, nir_var_uniform, st_pbo_sampler_type_for_target(target, ST_PBO_CONVERT_FLOAT), "pbo_sampler");
+    unsigned coord_components = glsl_get_sampler_coordinate_components(sampler->type);
+    sampler->data.explicit_binding = 1;
+ 

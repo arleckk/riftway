@@ -58,7 +58,9 @@ PATCH_MARKERS = [
     ('lib/wine/i386-windows/dcomp.dll', 'does not tell when it presents'),            # wine-dcomp (Riftway)
     ('lib/wine/x86_64-windows/dxgi.dll', 'only Direct3D 11 devices are supported'),   # dxmt-composition-swapchain (Riftway)
 ]
-PROOFS = ['wine-build-proof.json', 'dxmt-build-proof.json', 'native-build-proof.json', 'media-build-proof.json']
+PROOFS = ['wine-build-proof.json', 'dxmt-build-proof.json', 'native-build-proof.json', 'media-build-proof.json',
+          'mesa-build-proof.json']
+MOLTENVK = PHASE2 / 'moltenvk-1.4.2/MoltenVK'
 MONO_SOURCE_SHA = '128e335396689e466dff5e1aa0770a714dbe3d16397fc4ddbb8a80999c67323b'
 MONO_SOURCE_URL = 'https://github.com/wine-mono/wine-mono/releases/download/wine-mono-10.4.1/wine-mono-10.4.1-src.tar.xz'
 GECKO = {  # Wine's dlls/appwiz.cpl/addons.c, GECKO_VERSION 2.47.4
@@ -208,6 +210,10 @@ def assemble(version, identity):
         if p.name != 'libgstopengl.dylib':  # GL elements: built for applemedia, not used
             copy(p, dest / 'lib/gstreamer-1.0' / p.name)
     copy(MEDIA / 'libexec/gstreamer-1.0/gst-plugin-scanner', dest / 'libexec/gstreamer-1.0/gst-plugin-scanner')
+    # Mesa's Zink (runtime/recipe/mesa.py): OpenGL 4.3 on Vulkan for the games that
+    # choose it; each bottle copies these into system32 (BottleSetup.installOpenGL).
+    for name in ('opengl32.dll', 'libgallium_wgl.dll', 'libz-1.dll'):
+        copy(PHASE2 / 'mesa-install/bin' / name, dest / 'lib/wine/zink/x86_64-windows' / name)
     (dest / 'config').mkdir()
     (dest / 'config/dxmt.conf').write_text(GENERIC_DXMT_CONF)
 
@@ -257,6 +263,8 @@ def assemble(version, identity):
     copy(media_src / 'glib/LICENSES/LGPL-2.1-or-later.txt', licenses / 'glib/LGPL-2.1-or-later.txt')
     copy(media_src / 'pcre2-10.42/LICENCE', licenses / 'pcre2/LICENCE')
     copy(media_src / 'proxy-libintl/COPYING', licenses / 'proxy-libintl/COPYING')
+    copy(PHASE2 / 'mesa-source/docs/license.rst', licenses / 'mesa/license.rst')
+    copy(MOLTENVK / 'LICENSE', licenses / 'MoltenVK-1.4.2-LICENSE')
 
     # Every Wine patch is in the binaries (a patch that silently did not apply once
     # shipped a runtime without it, and the smoke test cannot tell).
@@ -268,6 +276,8 @@ def assemble(version, identity):
     # Wine dlopens (GnuTLS, FreeType, MoltenVK, SDL2 for controllers).
     available = {p.name: p for p in (PHASE2 / 'clean-deps/lib').glob('*.dylib')}
     available['libfreetype.6.dylib'] = PHASE2 / 'freetype-install/lib/libfreetype.6.dylib'
+    # MoltenVK 1.4.2 instead of the dependencies' 1.2.9: Zink needs its Vulkan 1.3 features.
+    available['libMoltenVK.dylib'] = MOLTENVK / 'MoltenVK/dynamic/dylib/macOS/libMoltenVK.dylib'
     available.update({p.name: p for p in (MEDIA / 'lib').glob('*.dylib')})
     needed = {'libgnutls.30.dylib', 'libfreetype.6.dylib', 'libMoltenVK.dylib', 'libSDL2-2.0.0.dylib'}
     chosen = {}

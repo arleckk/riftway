@@ -566,6 +566,34 @@ final class LibraryModel {
         setOptions(entry) { $0.direct3D11 = backend }
     }
 
+    /// The game's OpenGL (nil: what its profile says). Zink needs its modules in
+    /// the bottle and an override per program, so the bottle must be closed.
+    func setOpenGL(_ entry: LibraryEntry, _ backend: OpenGL?) {
+        guard !WineServer.isRunning(prefix: entry.root.appendingPathComponent("prefix")) else {
+            problem = "Cierra el juego antes de cambiar su OpenGL."
+            return
+        }
+        var record = entry.record
+        record.options.openGL = backend
+        record.options.openGLPrograms = backend == .zink ? entry.openGLPrograms : []
+        let library = library
+        let shim = shimBinary
+        let saved = record
+        Task {
+            do {
+                try await Task.detached {
+                    try library.save(saved, in: entry.root)
+                    try library.current(entry)?.setup?.applySettings()
+                    try Self.rebuildBridges(in: entry.root, library: library, shim: shim)
+                }.value
+                log.write("app: \(entry.game.name) uses OpenGL \(backend?.rawValue ?? "profile") for \(saved.options.openGLPrograms)")
+            } catch {
+                problem = "\(error)"
+            }
+            reload()
+        }
+    }
+
     /// The size the game's programs draw at, as Windows' scaling (nil: what its profile says).
     func setInterfaceDPI(_ entry: LibraryEntry, _ dpi: Int?) {
         let programs = entry.interfacePrograms

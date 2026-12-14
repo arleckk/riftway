@@ -14,6 +14,7 @@ Everything lives under work/runtime/ (git-ignored):
   runtime/build.py fetch     download the pinned sources (Wine, FreeType, Soju, Mono)
   runtime/build.py deps      native dependencies (GnuTLS, SDL2, MoltenVK…), Recall's script
   runtime/build.py wine      Wine for i386 + x86_64 (WoW64), runtime/recipe/wine.py
+  runtime/build.py mesa      Mesa's Zink (OpenGL 4.3 on Vulkan) for Windows x64, runtime/recipe/mesa.py
   runtime/build.py dxmt      DXMT against the Wine build, runtime/recipe/dxmt.py
   runtime/build.py media     GLib + GStreamer + winegstreamer (video and audio decoding)
   runtime/build.py smoke VERSION   fresh bottle on work/runtime/artifacts/VERSION
@@ -214,7 +215,7 @@ def jobs():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('step', choices=['tools', 'check', 'fetch', 'deps', 'wine', 'dxmt', 'media', 'smoke'])
+    parser.add_argument('step', choices=['tools', 'check', 'fetch', 'deps', 'wine', 'dxmt', 'mesa', 'media', 'smoke'])
     parser.add_argument('version', nargs='?', help='runtime version, for smoke')
     parsed = parser.parse_args()
     step = parsed.step
@@ -228,6 +229,8 @@ def main():
         recall_script('build_portable_dependencies.py', '--jobs', jobs())
     elif step == 'wine':
         recipe('wine.py', '--jobs', jobs())
+    elif step == 'mesa':
+        recipe('mesa.py', '--jobs', jobs())
     elif step == 'media':
         run(sys.executable, ROOT / 'runtime/media.py', jobs())
     elif step == 'smoke':

@@ -453,6 +453,17 @@ private struct AdvancedTab: View {
                 .fixedSize()
                 Text("wined3d no pasa de shader model 3 en macOS: sirve para juegos sencillos o para comparar.")
                     .font(.caption).foregroundStyle(.secondary)
+                Picker("OpenGL", selection: Binding(
+                    get: { entry.record.options.openGL }, set: { library.setOpenGL(entry, $0) })) {
+                    Text("Lo que diga el perfil").tag(OpenGL?.none)
+                    Text("Apple (OpenGL 4.1)").tag(OpenGL?.some(.apple))
+                    Text("Zink sobre Vulkan (experimental)").tag(OpenGL?.some(.zink))
+                }
+                .fixedSize()
+                Text(entry.record.options.openGL == .zink
+                     ? "OpenGL 4.3 con Mesa para \(entry.openGLPrograms.joined(separator: ", ")). Para juegos que piden más de lo que da Apple (-opengl en Unreal). Cierra el juego antes de cambiarlo."
+                     : "Zink da OpenGL 4.3 con Mesa sobre Vulkan, para juegos que piden más de lo que da Apple. Experimental.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Picker("Tamaño de la interfaz", selection: Binding(
                     get: { entry.record.options.appDPI?.dpi }, set: { library.setInterfaceDPI(entry, $0) })) {
                     Text("Lo que diga el perfil (\(Self.scale(entry.profileInterfaceDPI)))").tag(Int?.none)

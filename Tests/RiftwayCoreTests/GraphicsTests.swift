@@ -26,4 +26,22 @@ import Testing
         let saved = try JSONDecoder().decode(GameOptions.self, from: try JSONEncoder().encode(player))
         #expect(saved.direct3D11 == .dxmt)
     }
+
+    @Test func zinkSetsMesaAndOverridesOnlyItsPrograms() throws {
+        let runtime = WineRuntime(root: "/Runtimes/rw-test")
+        let root = URL(fileURLWithPath: "/tmp/Bottles/game")
+        var options = GameOptions()
+        #expect(RuntimeEnvironment.make(runtime: runtime, bottleRoot: root, prefix: root, options: options)["GALLIUM_DRIVER"] == nil)
+        options.openGL = .zink
+        options.openGLPrograms = ["Game.exe"]
+        let env = RuntimeEnvironment.make(runtime: runtime, bottleRoot: root, prefix: root, options: options)
+        #expect(env["GALLIUM_DRIVER"] == "zink")
+        #expect(env["MESA_GL_VERSION_OVERRIDE"] == "4.3")
+        let settings = BottleSetup(runtime: runtime, root: root, options: options).settingsFile
+        #expect(settings.contains(#"[HKEY_CURRENT_USER\Software\Wine\AppDefaults\Game.exe\DllOverrides]"# + "\r\n\"opengl32\"=\"n,b\""))
+        options.openGL = .apple
+        #expect(!BottleSetup(runtime: runtime, root: root, options: options).settingsFile.contains("opengl32"))
+        let saved = try JSONDecoder().decode(GameOptions.self, from: try JSONEncoder().encode(GameOptions().overridden(by: options)))
+        #expect(saved.openGL == .apple && saved.openGLPrograms == ["Game.exe"])
+    }
 }

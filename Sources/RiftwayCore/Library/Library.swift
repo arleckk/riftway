@@ -199,6 +199,34 @@ public struct LibraryEntry: Sendable, Equatable, Identifiable {
         }.sorted { $0.lowercased() < $1.lowercased() }
     }
 
+    /// The programs Zink applies to: the player's list, or else `defaultOpenGLPrograms`.
+    public var openGLPrograms: [String] {
+        record.options.openGLPrograms.isEmpty ? defaultOpenGLPrograms : record.options.openGLPrograms
+    }
+
+    /// An Unreal game's own programs under the primary program's folder
+    /// (`…/Binaries/Win64/*.exe`): a launcher often starts the game from there
+    /// (FF7FS's starts Client/Game/Binaries/Win64/Game.exe) and keeps its own
+    /// window on Wine's OpenGL. Without them, the primary program.
+    public var defaultOpenGLPrograms: [String] {
+        guard let path = game.primary?.windowsPath,
+              let file = path.split(whereSeparator: { $0 == "\\" || $0 == "/" }).last else { return [] }
+        var names: [String] = []
+        let bottle = Bottle(name: id, prefix: root.appendingPathComponent("prefix").path, backend: .wine(wine: "/usr/bin/false"))
+        if let primary = bottle.unixURL(forWindowsPath: path),
+           let walker = FileManager.default.enumerator(at: primary.deletingLastPathComponent(), includingPropertiesForKeys: nil,
+                                                       options: [.skipsHiddenFiles, .skipsPackageDescendants]) {
+            for case let url as URL in walker {
+                if walker.level > 5 { walker.skipDescendants(); continue }
+                let name = url.lastPathComponent.lowercased()
+                guard name.hasSuffix(".exe"), url.deletingLastPathComponent().path.lowercased().hasSuffix("/binaries/win64"),
+                      !name.hasPrefix("unins"), !name.contains("crashreport"), !name.contains("server") else { continue }
+                if !names.contains(where: { $0.lowercased() == name }) { names.append(url.lastPathComponent) }
+            }
+        }
+        return names.isEmpty ? [String(file)] : names.sorted { $0.lowercased() < $1.lowercased() }
+    }
+
     /// The interface's DPI without the player's choice: its profile's, or Wine's 96.
     public var profileInterfaceDPI: Int { (bottleProfile ?? profile)?.appDPI?.dpi ?? 96 }
 }

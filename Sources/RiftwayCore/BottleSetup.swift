@@ -92,6 +92,7 @@ public struct BottleSetup: Sendable {
         case alreadyExists(String)
         case step(String, status: Int32)
         case noPrefix
+        case noZink
 
         public var description: String {
             switch self {
@@ -99,6 +100,7 @@ public struct BottleSetup: Sendable {
             case .alreadyExists(let path): "A bottle already exists at \(path)"
             case .step(let step, let status): "\(step) failed with status \(status) (see the bottle's logs/)"
             case .noPrefix: "wineboot finished without creating system.reg"
+            case .noZink: "This runtime has no Zink (OpenGL on Vulkan): update the runtime or choose Apple's OpenGL"
             }
         }
     }
@@ -245,7 +247,13 @@ public struct BottleSetup: Sendable {
         }
         let appDefaults = #"HKEY_CURRENT_USER\Software\Wine\AppDefaults"#
         text += "\r\n[-\(appDefaults)]\r\n"
-        for (program, overrides) in effectiveOptions.programDllOverrides.sorted(by: { $0.key < $1.key }) {
+        var programOverrides = effectiveOptions.programDllOverrides
+        if effectiveOptions.openGL == .zink {
+            // Mesa's opengl32 (in system32, `installOpenGL`) for these programs only: the
+            // others keep Wine's, which a system32 module never replaces unless told to.
+            for program in effectiveOptions.openGLPrograms { programOverrides[program, default: [:]]["opengl32"] = "n,b" }
+        }
+        for (program, overrides) in programOverrides.sorted(by: { $0.key < $1.key }) {
             key(appDefaults + "\\" + Self.regEscape(program) + "\\DllOverrides",
                 overrides.sorted { $0.key < $1.key }.map { ($0.key, "\"\(Self.regEscape($0.value))\"") })
         }
@@ -287,6 +295,7 @@ public struct BottleSetup: Sendable {
         let folder = prefix.appendingPathComponent("drive_c/ProgramData/Riftway", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try writeDXMTConf()
+        try installOpenGL()
         // The profile's controller setup, unless the player has one.
         if let controller = profile?.controller, ControllerLayout.read(bottle: root) == nil {
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -299,6 +308,36 @@ public struct BottleSetup: Sendable {
                                            log: logs.appendingPathComponent("registry.log"), timeout: 60)
         guard status == 0 else { throw Failure.step("reg import settings.reg", status: status) }
         try waitForServer()
+    }
+
+    /// Puts Mesa's Zink modules from the runtime into the bottle's `system32` when
+    /// the game uses Zink, and Wine's own opengl32 back when it does not. Wine
+    /// loads a system32 module instead of its builtin only for the programs whose
+    /// override says native (`settingsFile`).
+    public func installOpenGL() throws {
+        let fm = FileManager.default
+        let system32 = prefix.appendingPathComponent("drive_c/windows/system32", isDirectory: true)
+        guard fm.fileExists(atPath: system32.path) else { return }
+        let zink = URL(fileURLWithPath: runtime.root).appendingPathComponent(RuntimeEnvironment.zinkFolder, isDirectory: true)
+        let builtin = URL(fileURLWithPath: runtime.root + "/lib/wine/x86_64-windows/opengl32.dll")
+        func copy(_ source: URL, to target: URL) throws {
+            if fm.contentsEqual(atPath: source.path, andPath: target.path) { return }
+            if fm.fileExists(atPath: target.path) { try fm.removeItem(at: target) }
+            try fm.copyItem(at: source, to: target)
+        }
+        if effectiveOptions.openGL == .zink {
+            guard fm.fileExists(atPath: zink.appendingPathComponent("opengl32.dll").path) else {
+                throw Failure.noZink
+            }
+            for module in RuntimeEnvironment.zinkModules {
+                try copy(zink.appendingPathComponent(module), to: system32.appendingPathComponent(module))
+            }
+        } else if fm.fileExists(atPath: system32.appendingPathComponent("libgallium_wgl.dll").path) {
+            for module in RuntimeEnvironment.zinkModules where module != "opengl32.dll" {
+                try? fm.removeItem(at: system32.appendingPathComponent(module))
+            }
+            if fm.fileExists(atPath: builtin.path) { try copy(builtin, to: system32.appendingPathComponent("opengl32.dll")) }
+        }
     }
 
     static func regEscape(_ s: String) -> String {

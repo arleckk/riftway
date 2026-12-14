@@ -18,6 +18,13 @@ public enum Direct3D11: String, Codable, CaseIterable, Sendable {
     case dxmt, wined3d
 }
 
+/// What a game's OpenGL runs on: Apple's (Wine maps it to CGL: OpenGL 4.1 at
+/// most), the default, or Mesa's Zink on Vulkan (MoltenVK): OpenGL 4.3 with
+/// compute shaders, for games that need it. Zink is experimental.
+public enum OpenGL: String, Codable, CaseIterable, Sendable {
+    case apple, zink
+}
+
 /// Per-game switches the runtime's patches read from the environment. Empty
 /// lists leave a patch inert, which is the default for every game.
 public struct GameOptions: Sendable, Codable, Equatable {
@@ -27,6 +34,10 @@ public struct GameOptions: Sendable, Codable, Equatable {
     public var gameMode: [String] = []
     /// Direct3D 10/11 through wined3d instead of DXMT; nil is the default (DXMT).
     public var direct3D11: Direct3D11?
+    /// OpenGL through Mesa's Zink instead of Apple's; nil is the default (Apple's).
+    public var openGL: OpenGL?
+    /// The programs Zink applies to (file names); empty: the game's own (`LibraryEntry.openGLPrograms`).
+    public var openGLPrograms: [String] = []
     /// Executables that see their own DPI (launchers drawn tiny on Retina).
     public var appDPI: (dpi: Int, programs: [String])?
     /// `dll` → `n`, `b`, `n,b`, `b,n` or "" (disabled), on top of the runtime's defaults.
@@ -50,7 +61,8 @@ public struct GameOptions: Sendable, Codable, Equatable {
     public init() {}
 
     public static func == (a: GameOptions, b: GameOptions) -> Bool {
-        a.mouselook == b.mouselook && a.gameMode == b.gameMode && a.direct3D11 == b.direct3D11 && a.appDPI?.dpi == b.appDPI?.dpi
+        a.mouselook == b.mouselook && a.gameMode == b.gameMode && a.direct3D11 == b.direct3D11 && a.openGL == b.openGL
+            && a.openGLPrograms == b.openGLPrograms && a.appDPI?.dpi == b.appDPI?.dpi
             && a.appDPI?.programs == b.appDPI?.programs && a.dllOverrides == b.dllOverrides && a.environment == b.environment
             && a.programDllOverrides == b.programDllOverrides && a.diagnostics == b.diagnostics
             && a.frameRateLimit == b.frameRateLimit && a.programFrameRateLimits == b.programFrameRateLimits && a.metalHUD == b.metalHUD
@@ -64,6 +76,8 @@ public struct GameOptions: Sendable, Codable, Equatable {
         result.gameMode += player.gameMode.filter { !gameMode.contains($0) }
         if let dpi = player.appDPI { result.appDPI = dpi }
         if let d3d = player.direct3D11 { result.direct3D11 = d3d }
+        if let gl = player.openGL { result.openGL = gl }
+        if !player.openGLPrograms.isEmpty { result.openGLPrograms = player.openGLPrograms }
         result.dllOverrides.merge(player.dllOverrides) { $1 }
         for (program, overrides) in player.programDllOverrides {
             result.programDllOverrides[program, default: [:]].merge(overrides) { $1 }
@@ -77,7 +91,7 @@ public struct GameOptions: Sendable, Codable, Equatable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case mouselook, gameMode, direct3D11, appDPI, appDPIPrograms, dllOverrides, programDllOverrides, environment, diagnostics
+        case mouselook, gameMode, direct3D11, openGL, openGLPrograms, appDPI, appDPIPrograms, dllOverrides, programDllOverrides, environment, diagnostics
         case frameRateLimit, programFrameRateLimits, metalHUD
     }
 
@@ -86,6 +100,8 @@ public struct GameOptions: Sendable, Codable, Equatable {
         mouselook = try c.decodeIfPresent([String].self, forKey: .mouselook) ?? []
         gameMode = try c.decodeIfPresent([String].self, forKey: .gameMode) ?? []
         direct3D11 = try c.decodeIfPresent(Direct3D11.self, forKey: .direct3D11)
+        openGL = try c.decodeIfPresent(OpenGL.self, forKey: .openGL)
+        openGLPrograms = try c.decodeIfPresent([String].self, forKey: .openGLPrograms) ?? []
         if let dpi = try c.decodeIfPresent(Int.self, forKey: .appDPI) {
             appDPI = (dpi, try c.decodeIfPresent([String].self, forKey: .appDPIPrograms) ?? [])
         }
@@ -103,6 +119,8 @@ public struct GameOptions: Sendable, Codable, Equatable {
         try c.encode(mouselook, forKey: .mouselook)
         try c.encode(gameMode, forKey: .gameMode)
         try c.encodeIfPresent(direct3D11, forKey: .direct3D11)
+        try c.encodeIfPresent(openGL, forKey: .openGL)
+        if !openGLPrograms.isEmpty { try c.encode(openGLPrograms, forKey: .openGLPrograms) }
         try c.encodeIfPresent(appDPI?.dpi, forKey: .appDPI)
         try c.encodeIfPresent(appDPI?.programs, forKey: .appDPIPrograms)
         try c.encode(dllOverrides, forKey: .dllOverrides)
@@ -128,6 +146,23 @@ public enum RuntimeEnvironment {
         "d3d12": "", "nvapi64": "", "nvngx": "",
         "winemenubuilder.exe": "",
     ]
+
+    /// Mesa's choices for Zink. Only the programs with `opengl32` native load
+    /// Mesa (BottleSetup); Wine's own opengl32 ignores these. The versions are
+    /// forced: Zink counts transform feedback and geometry shaders, which
+    /// MoltenVK lacks, before it reports 4.3. Metal has no RGB32 texel buffers,
+    /// so GLSL ES's texture buffers need the two extensions forced too.
+    public static let zinkEnvironment: [String: String] = [
+        "GALLIUM_DRIVER": "zink",
+        "MESA_GL_VERSION_OVERRIDE": "4.3",
+        "MESA_GLSL_VERSION_OVERRIDE": "430",
+        "MESA_EXTENSION_OVERRIDE": "+GL_ARB_texture_buffer_object_rgb32 +GL_OES_texture_buffer",
+    ]
+
+    /// Mesa's modules in a runtime (`lib/wine/zink/x86_64-windows`), which BottleSetup
+    /// copies into the bottle's `system32` for Zink.
+    public static let zinkModules = ["opengl32.dll", "libgallium_wgl.dll", "libz-1.dll"]
+    public static let zinkFolder = "lib/wine/zink/x86_64-windows"
 
     /// Where the bottle's DXMT configuration lives, inside the prefix: bottles
     /// have no `Z:` drive, so a host path would be unreachable from Windows.
@@ -185,6 +220,7 @@ public enum RuntimeEnvironment {
             // (runtime/patches/wine-dll-path-first.patch).
             env["WINEDLLPATH_FIRST"] = runtime.root + "/lib/wine/wined3d"
         }
+        if options.openGL == .zink { env.merge(zinkEnvironment) { $1 } }
         if let dpi = options.appDPI, !dpi.programs.isEmpty {
             env["WINE_APP_DPI"] = "\(dpi.dpi):" + dpi.programs.joined(separator: ";")
         }
