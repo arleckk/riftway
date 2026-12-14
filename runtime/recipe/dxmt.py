@@ -4,6 +4,7 @@ work/runtime/phase-2/dxmt-install.
 
 Derived from Recall's scripts/build_portable_dxmt.py (Apache 2.0,
 github.com/AsherJN/recall, at the commit in runtime/sources.lock.json). Differences:
+  - Riftway's own patches after Recall's (RIFTWAY_PATCHES: swap chains for composition);
   - no MetalFX upscaling: without dxmt-metalfx-upscaling.patch and with NVAPI and
     NGX off, nothing reports an NVIDIA GPU or loads DLSS, and there is no
     nvngx.dll to sign (no signing certificate);
@@ -36,6 +37,13 @@ PATCHES = [
     ('dxmt-v1-performance.patch', 'b119feb670a3e2ffe656159118e99a75abc5b9a8097e77096c512a01b81861f2'),
     # metal/metallib through portable_metal.py, so no host paths are embedded.
     ('dxmt-portable-metal.patch', '3b9d6a3248c62e8eb3b623fbd3f5c4939d6973dfa366e827b7d25e814428745d'),
+]
+# Riftway's own DXMT patches (runtime/patches, LGPL-2.1+ like DXMT), after Recall's,
+# with a string each adds, checked in the patched tree.
+RIFTWAY_PATCHES = [
+    # IDXGIFactory2::CreateSwapChainForComposition, shown by Wine's dcomp.dll (wine-dcomp.patch).
+    ('dxmt-composition-swapchain.patch', '83a0449c9c87c6e721a018b71b0d25c7eea4f6e381bd2e42afb340ddd025a93b',
+     'src/dxgi/dxgi_factory.cpp', 'CreateCompositionSwapChain(this'),
 ]
 WRAPPER_SHA256 = 'd6666237dc9827c9c68a94ca00d1d4c528cccab75b4655132a1339e5d3155505'
 
@@ -107,6 +115,14 @@ def build(work, tools, jobs):
         if sha(patch) != expected:
             raise ValueError('Recall patch changed: ' + name)
         run('git', 'apply', patch, cwd=source)
+        applied[name] = sha(patch)
+    for name, expected, path, text in RIFTWAY_PATCHES:
+        patch = ROOT / 'runtime/patches' / name
+        if sha(patch) != expected:
+            raise ValueError('Riftway patch changed (update its hash): ' + name)
+        run('git', 'apply', patch, cwd=source)
+        if text not in (source / path).read_text(errors='replace'):
+            raise ValueError(f'{name} did not apply ({text} missing from {path})')
         applied[name] = sha(patch)
     recall_wrapper = source / 'portable_metal_recall.py'
     if sha(RECALL / 'scripts/portable_metal.py') != WRAPPER_SHA256:

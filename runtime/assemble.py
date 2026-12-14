@@ -38,7 +38,8 @@ TOOLS = WORK / 'toolchains'
 MINGW = TOOLS / 'llvm-mingw-20251216-ucrt-macos-universal'
 SOJU = '3a350b32bf906dd2a509b18c642a5a2676de022a'
 MEDIA = PHASE2 / 'media-stage/riftway-media'
-# A string each Wine patch adds to a module (runtime/recipe/wine.py, APPLIED).
+# A string each Wine patch adds to a module (runtime/recipe/wine.py, APPLIED), and
+# Riftway's DXMT patches (runtime/recipe/dxmt.py, RIFTWAY_PATCHES).
 PATCH_MARKERS = [
     ('lib/wine/x86_64-unix/winemac.so', 'WINE_CUSTOM_FRAME'),          # wine-v1-canvas
     ('lib/wine/x86_64-unix/winemac.so', 'WINEMAC_MOUSELOOK_RAW'),      # wine-mouselook
@@ -53,6 +54,9 @@ PATCH_MARKERS = [
     ('lib/wine/x86_64-windows/winegstreamer.dll', 'Offering NV12 output format last'),  # wine-h264-nv12-last (Riftway)
     ('lib/wine/x86_64-windows/kernelbase.dll', 'RIFTWAY_APPEND_ARGS: appending'),      # wine-append-args (Riftway)
     ('lib/wine/i386-windows/kernelbase.dll', 'RIFTWAY_APPEND_ARGS: appending'),        # wine-append-args (Riftway)
+    ('lib/wine/x86_64-windows/dcomp.dll', 'does not tell when it presents'),          # wine-dcomp (Riftway)
+    ('lib/wine/i386-windows/dcomp.dll', 'does not tell when it presents'),            # wine-dcomp (Riftway)
+    ('lib/wine/x86_64-windows/dxgi.dll', 'only Direct3D 11 devices are supported'),   # dxmt-composition-swapchain (Riftway)
 ]
 PROOFS = ['wine-build-proof.json', 'dxmt-build-proof.json', 'native-build-proof.json', 'media-build-proof.json']
 MONO_SOURCE_SHA = '128e335396689e466dff5e1aa0770a714dbe3d16397fc4ddbb8a80999c67323b'
@@ -258,7 +262,7 @@ def assemble(version, identity):
     # shipped a runtime without it, and the smoke test cannot tell).
     for module, marker in PATCH_MARKERS:
         if marker.encode() not in (dest / module).read_bytes():
-            raise SystemExit(f'{module} lacks {marker}: a Wine patch is missing (runtime/recipe/wine.py)')
+            raise SystemExit(f'{module} lacks {marker}: a patch is missing (runtime/recipe/wine.py, dxmt.py)')
 
     # Native dependency closure: what the runtime links, plus four libraries
     # Wine dlopens (GnuTLS, FreeType, MoltenVK, SDL2 for controllers).

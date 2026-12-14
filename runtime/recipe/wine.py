@@ -67,6 +67,9 @@ RIFTWAY_PATCHES = [
     ('wine-h264-nv12-last.patch', '5c52448169650528df37397eb03d391baecbaacf5aeade8372cf25ccd4e22d39'),
     # RIFTWAY_APPEND_ARGS: arguments a profile appends to a program (Steam's webhelper: --in-process-gpu).
     ('wine-append-args.patch', '06639b15acdadcd5c35a78ffb5c8fe84eb698ac758217007dd0b7794deae283f'),
+    # DirectComposition in software: devices, visuals, surfaces and swap chains composed
+    # into the window (Edge WebView2's launchers; with dxmt-composition-swapchain.patch).
+    ('wine-dcomp.patch', 'ae0165567c43e0a663890178c0b7d3a9c3e24e2171cc1572173cfcbcbeafb60e'),
 ]
 # A string each patch adds, checked in the patched tree: a patch that silently did not
 # apply fails the build instead of shipping without it.
@@ -84,6 +87,7 @@ APPLIED = {
     'wine-video-memory-fallback.patch': ('dlls/mfreadwrite/reader.c', 'delivering them in memory'),
     'wine-h264-nv12-last.patch': ('dlls/winegstreamer/video_decoder.c', 'Offering NV12 output format last'),
     'wine-append-args.patch': ('dlls/kernelbase/process.c', 'RIFTWAY_APPEND_ARGS'),
+    'wine-dcomp.patch': ('dlls/dcomp/compose.c', 'IRiftwayCompositionSwapChain'),
 }
 BUILD_PATH = '/build/riftway'
 # PE modules carry this date instead of the build's (runtime/sources.lock.json).

@@ -1,0 +1,543 @@
+dxgi: swap chains for composition (CreateSwapChainForComposition).
+
+A swap chain for composition has no window: DirectComposition shows it as a
+visual's content. Edge WebView2 presents this way even in software, and stops
+when the call fails. Here the back buffer is an ordinary Direct3D 11 texture
+that keeps its content between frames; Present copies it to a staging texture,
+reads it into memory as premultiplied BGRA and signals an event. Wine's dcomp.dll
+(runtime/patches/wine-dcomp.patch) reads the frame and composes it into the
+window through IRiftwayCompositionSwapChain, a private interface of the two.
+Only Direct3D 11 devices; one back buffer whatever BufferCount says.
+
+Riftway, offered under LGPL-2.1-or-later like DXMT.
+
+diff --git a/src/dxgi/dxgi_composition.cpp b/src/dxgi/dxgi_composition.cpp
+new file mode 100644
+index 0000000..f093265
+--- /dev/null
++++ b/src/dxgi/dxgi_composition.cpp
+@@ -0,0 +1,458 @@
++/*
++ * Riftway: swap chains for composition. The back buffer is an ordinary Direct3D 11
++ * texture; Present reads it back into memory, where dcomp.dll composes it into the
++ * window (Edge WebView2 presents through DirectComposition even without a GPU).
++ */
++#include "dxgi_composition.h"
++#include "com/com_pointer.hpp"
++#include "dxgi_object.hpp"
++#include "log/log.hpp"
++#include "util_string.hpp"
++#include <d3d11.h>
++#include <atomic>
++#include <cmath>
++#include <mutex>
++#include <vector>
++
++namespace dxmt {
++
++static float HalfToFloat(uint16_t h) {
++  unsigned exponent = (h >> 10) & 0x1f, mantissa = h & 0x3ff;
++  float value;
++  if (!exponent)
++    value = std::ldexp((float)mantissa, -24);
++  else if (exponent == 31)
++    value = mantissa ? 0.0f : 65504.0f;
++  else
++    value = std::ldexp((float)(mantissa + 1024), (int)exponent - 25);
++  return (h & 0x8000) ? -value : value;
++}
++
++static uint32_t Unorm8(float f) {
++  if (!(f > 0.0f))
++    return 0;
++  if (f >= 1.0f)
++    return 255;
++  return (uint32_t)(f * 255.0f + 0.5f);
++}
++
++static bool IsSupportedFormat(DXGI_FORMAT format) {
++  switch (format) {
++  case DXGI_FORMAT_B8G8R8A8_UNORM:
++  case DXGI_FORMAT_R8G8B8A8_UNORM:
++  case DXGI_FORMAT_R16G16B16A16_FLOAT:
++  case DXGI_FORMAT_R10G10B10A2_UNORM:
++    return true;
++  default:
++    return false;
++  }
++}
++
++/* One row of the back buffer as premultiplied BGRA. */
++static void ConvertRow(uint32_t *dst, const uint8_t *src, UINT width, DXGI_FORMAT format, bool opaque) {
++  uint32_t alpha = opaque ? 0xff000000u : 0;
++  switch (format) {
++  case DXGI_FORMAT_B8G8R8A8_UNORM:
++    for (UINT x = 0; x < width; ++x)
++      dst[x] = reinterpret_cast<const uint32_t *>(src)[x] | alpha;
++    break;
++  case DXGI_FORMAT_R8G8B8A8_UNORM:
++    for (UINT x = 0; x < width; ++x) {
++      uint32_t p = reinterpret_cast<const uint32_t *>(src)[x];
++      dst[x] = ((p & 0xff) << 16) | (p & 0xff00ff00) | ((p >> 16) & 0xff) | alpha;
++    }
++    break;
++  case DXGI_FORMAT_R10G10B10A2_UNORM:
++    for (UINT x = 0; x < width; ++x) {
++      uint32_t p = reinterpret_cast<const uint32_t *>(src)[x];
++      dst[x] = (((p >> 22) & 0xff)) | (((p >> 12) & 0xff) << 8) | (((p >> 2) & 0xff) << 16) |
++               ((p >> 30) * 0x55u << 24) | alpha;
++    }
++    break;
++  case DXGI_FORMAT_R16G16B16A16_FLOAT:
++    for (UINT x = 0; x < width; ++x) {
++      const uint16_t *p = reinterpret_cast<const uint16_t *>(src) + x * 4;
++      dst[x] = Unorm8(HalfToFloat(p[2])) | (Unorm8(HalfToFloat(p[1])) << 8) | (Unorm8(HalfToFloat(p[0])) << 16) |
++               (Unorm8(HalfToFloat(p[3])) << 24) | alpha;
++    }
++    break;
++  default:
++    break;
++  }
++}
++
++class MTLDXGICompositionSwapChain final : public MTLDXGIObject<IDXGISwapChain4>,
++                                           public IRiftwayCompositionSwapChain {
++public:
++  MTLDXGICompositionSwapChain(IDXGIFactory2 *factory, ID3D11Device *device, const DXGI_SWAP_CHAIN_DESC1 *desc)
++      : factory_(factory), device_(device), desc_(*desc) {
++    device_->GetImmediateContext(&context_);
++    latency_semaphore_ = CreateSemaphoreW(nullptr, max_latency_, 16, nullptr);
++  }
++
++  ~MTLDXGICompositionSwapChain() {
++    if (latency_semaphore_)
++      CloseHandle(latency_semaphore_);
++  }
++
++  HRESULT CreateBuffers() {
++    D3D11_TEXTURE2D_DESC desc = {};
++    desc.Width = desc_.Width;
++    desc.Height = desc_.Height;
++    desc.MipLevels = 1;
++    desc.ArraySize = 1;
++    desc.Format = desc_.Format;
++    desc.SampleDesc = {1, 0};
++    desc.Usage = D3D11_USAGE_DEFAULT;
++    desc.BindFlags = D3D11_BIND_RENDER_TARGET;
++    if (desc_.BufferUsage & DXGI_USAGE_SHADER_INPUT)
++      desc.BindFlags |= D3D11_BIND_SHADER_RESOURCE;
++    if (desc_.BufferUsage & DXGI_USAGE_UNORDERED_ACCESS)
++      desc.BindFlags |= D3D11_BIND_UNORDERED_ACCESS;
++    backbuffer_ = nullptr;
++    staging_ = nullptr;
++    HRESULT hr = device_->CreateTexture2D(&desc, nullptr, &backbuffer_);
++    if (FAILED(hr))
++      return hr;
++    desc.Usage = D3D11_USAGE_STAGING;
++    desc.BindFlags = 0;
++    desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
++    return device_->CreateTexture2D(&desc, nullptr, &staging_);
++  }
++
++  /* IUnknown, for both interfaces. */
++  HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void **ppvObject) final {
++    if (!ppvObject)
++      return E_POINTER;
++    *ppvObject = nullptr;
++    if (riid == __uuidof(IUnknown) || riid == __uuidof(IDXGIObject) || riid == __uuidof(IDXGIDeviceSubObject) ||
++        riid == __uuidof(IDXGISwapChain) || riid == __uuidof(IDXGISwapChain1) ||
++        riid == __uuidof(IDXGISwapChain2) || riid == __uuidof(IDXGISwapChain3) ||
++        riid == __uuidof(IDXGISwapChain4)) {
++      *ppvObject = static_cast<IDXGISwapChain4 *>(this);
++      AddRef();
++      return S_OK;
++    }
++    if (riid == __uuidof(IRiftwayCompositionSwapChain)) {
++      *ppvObject = static_cast<IRiftwayCompositionSwapChain *>(this);
++      AddRef();
++      return S_OK;
++    }
++    WARN("DXGICompositionSwapChain: Unknown interface query ", str::format(riid));
++    return E_NOINTERFACE;
++  }
++
++  ULONG STDMETHODCALLTYPE AddRef() final { return MTLDXGIObject<IDXGISwapChain4>::AddRef(); }
++  ULONG STDMETHODCALLTYPE Release() final { return MTLDXGIObject<IDXGISwapChain4>::Release(); }
++
++  /* IRiftwayCompositionSwapChain */
++  HRESULT STDMETHODCALLTYPE GetFrame(UINT64 *present_count, UINT *width, UINT *height, void *bits,
++                                     UINT pitch) final {
++    std::lock_guard<std::mutex> lock(frame_mutex_);
++    if (present_count)
++      *present_count = frame_count_;
++    if (width)
++      *width = frame_width_;
++    if (height)
++      *height = frame_height_;
++    if (!frame_count_)
++      return S_FALSE;
++    if (bits) {
++      for (UINT y = 0; y < frame_height_; ++y)
++        memcpy(static_cast<uint8_t *>(bits) + (size_t)y * pitch, frame_.data() + (size_t)y * frame_width_,
++               frame_width_ * 4);
++    }
++    return S_OK;
++  }
++
++  HRESULT STDMETHODCALLTYPE SetPresentEvent(HANDLE event) final {
++    present_event_.store(event);
++    return S_OK;
++  }
++
++  /* IDXGIObject, IDXGIDeviceSubObject */
++  HRESULT STDMETHODCALLTYPE GetParent(REFIID riid, void **parent) final { return factory_->QueryInterface(riid, parent); }
++  HRESULT STDMETHODCALLTYPE GetDevice(REFIID riid, void **device) final { return device_->QueryInterface(riid, device); }
++
++  /* IDXGISwapChain */
++  HRESULT STDMETHODCALLTYPE Present(UINT sync_interval, UINT flags) final {
++    return Present1(sync_interval, flags, nullptr);
++  }
++
++  HRESULT STDMETHODCALLTYPE GetBuffer(UINT index, REFIID riid, void **surface) final {
++    InitReturnPtr(surface);
++    /* One back buffer whatever BufferCount says: its content is kept between frames,
++     * which is what an application drawing only the damaged area expects. */
++    if (index >= std::max(desc_.BufferCount, 1u))
++      return DXGI_ERROR_INVALID_CALL;
++    return backbuffer_->QueryInterface(riid, surface);
++  }
++
++  HRESULT STDMETHODCALLTYPE SetFullscreenState(BOOL fullscreen, IDXGIOutput *target) final {
++    return fullscreen ? DXGI_ERROR_INVALID_CALL : S_OK;
++  }
++
++  HRESULT STDMETHODCALLTYPE GetFullscreenState(BOOL *fullscreen, IDXGIOutput **target) final {
++    if (fullscreen)
++      *fullscreen = FALSE;
++    if (target)
++      *target = nullptr;
++    return S_OK;
++  }
++
++  HRESULT STDMETHODCALLTYPE GetDesc(DXGI_SWAP_CHAIN_DESC *desc) final {
++    if (!desc)
++      return E_INVALIDARG;
++    *desc = {};
++    desc->BufferDesc.Width = desc_.Width;
++    desc->BufferDesc.Height = desc_.Height;
++    desc->BufferDesc.Format = desc_.Format;
++    desc->SampleDesc = desc_.SampleDesc;
++    desc->BufferUsage = desc_.BufferUsage;
++    desc->BufferCount = desc_.BufferCount;
++    desc->Windowed = TRUE;
++    desc->SwapEffect = desc_.SwapEffect;
++    desc->Flags = desc_.Flags;
++    return S_OK;
++  }
++
++  HRESULT STDMETHODCALLTYPE ResizeBuffers(UINT count, UINT width, UINT height, DXGI_FORMAT format, UINT flags) final {
++    if (!width || !height)
++      return DXGI_ERROR_INVALID_CALL;
++    if (format != DXGI_FORMAT_UNKNOWN && !IsSupportedFormat(format))
++      return DXGI_ERROR_INVALID_CALL;
++    if (count)
++      desc_.BufferCount = count;
++    desc_.Width = width;
++    desc_.Height = height;
++    if (format != DXGI_FORMAT_UNKNOWN)
++      desc_.Format = format;
++    desc_.Flags = flags;
++    return CreateBuffers();
++  }
++
++  HRESULT STDMETHODCALLTYPE ResizeTarget(const DXGI_MODE_DESC *desc) final { return DXGI_ERROR_INVALID_CALL; }
++
++  HRESULT STDMETHODCALLTYPE GetContainingOutput(IDXGIOutput **output) final {
++    InitReturnPtr(output);
++    return DXGI_ERROR_INVALID_CALL;
++  }
++
++  HRESULT STDMETHODCALLTYPE GetFrameStatistics(DXGI_FRAME_STATISTICS *stats) final {
++    if (!stats)
++      return E_INVALIDARG;
++    *stats = {};
++    stats->PresentCount = stats->PresentRefreshCount = stats->SyncRefreshCount = (UINT)present_count_;
++    return S_OK;
++  }
++
++  HRESULT STDMETHODCALLTYPE GetLastPresentCount(UINT *count) final {
++    if (!count)
++      return E_POINTER;
++    *count = (UINT)present_count_;
++    return S_OK;
++  }
++
++  /* IDXGISwapChain1 */
++  HRESULT STDMETHODCALLTYPE GetDesc1(DXGI_SWAP_CHAIN_DESC1 *desc) final {
++    if (!desc)
++      return E_POINTER;
++    *desc = desc_;
++    return S_OK;
++  }
++
++  HRESULT STDMETHODCALLTYPE GetFullscreenDesc(DXGI_SWAP_CHAIN_FULLSCREEN_DESC *desc) final {
++    return DXGI_ERROR_INVALID_CALL;
++  }
++
++  HRESULT STDMETHODCALLTYPE GetHwnd(HWND *hwnd) final {
++    if (hwnd)
++      *hwnd = nullptr;
++    return DXGI_ERROR_INVALID_CALL;
++  }
++
++  HRESULT STDMETHODCALLTYPE GetCoreWindow(REFIID riid, void **window) final {
++    InitReturnPtr(window);
++    return DXGI_ERROR_INVALID_CALL;
++  }
++
++  HRESULT STDMETHODCALLTYPE Present1(UINT sync_interval, UINT flags,
++                                     const DXGI_PRESENT_PARAMETERS *params) final {
++    if (sync_interval > 4)
++      return DXGI_ERROR_INVALID_CALL;
++    if (flags & DXGI_PRESENT_TEST)
++      return S_OK;
++
++    context_->CopyResource(staging_.ptr(), backbuffer_.ptr());
++    D3D11_MAPPED_SUBRESOURCE map;
++    HRESULT hr = context_->Map(staging_.ptr(), 0, D3D11_MAP_READ, 0, &map);
++    if (SUCCEEDED(hr)) {
++      bool opaque = desc_.AlphaMode == DXGI_ALPHA_MODE_IGNORE;
++      std::lock_guard<std::mutex> lock(frame_mutex_);
++      frame_width_ = desc_.Width;
++      frame_height_ = desc_.Height;
++      frame_.resize((size_t)frame_width_ * frame_height_);
++      for (UINT y = 0; y < frame_height_; ++y)
++        ConvertRow(frame_.data() + (size_t)y * frame_width_, static_cast<const uint8_t *>(map.pData) + (size_t)y * map.RowPitch,
++                   frame_width_, desc_.Format, opaque);
++      ++frame_count_;
++      context_->Unmap(staging_.ptr(), 0);
++    } else {
++      WARN("DXGICompositionSwapChain: failed to read the back buffer back, ", hr);
++    }
++    ++present_count_;
++    ReleaseSemaphore(latency_semaphore_, 1, nullptr);
++    if (HANDLE event = present_event_.load())
++      SetEvent(event);
++    return S_OK;
++  }
++
++  BOOL STDMETHODCALLTYPE IsTemporaryMonoSupported() final { return FALSE; }
++
++  HRESULT STDMETHODCALLTYPE GetRestrictToOutput(IDXGIOutput **output) final {
++    InitReturnPtr(output);
++    return S_OK;
++  }
++
++  HRESULT STDMETHODCALLTYPE SetBackgroundColor(const DXGI_RGBA *color) final { return S_OK; }
++
++  HRESULT STDMETHODCALLTYPE GetBackgroundColor(DXGI_RGBA *color) final {
++    if (color)
++      *color = {};
++    return S_OK;
++  }
++
++  HRESULT STDMETHODCALLTYPE SetRotation(DXGI_MODE_ROTATION rotation) final {
++    return rotation == DXGI_MODE_ROTATION_IDENTITY || rotation == DXGI_MODE_ROTATION_UNSPECIFIED
++               ? S_OK : DXGI_ERROR_INVALID_CALL;
++  }
++
++  HRESULT STDMETHODCALLTYPE GetRotation(DXGI_MODE_ROTATION *rotation) final {
++    if (rotation)
++      *rotation = DXGI_MODE_ROTATION_IDENTITY;
++    return S_OK;
++  }
++
++  /* IDXGISwapChain2 */
++  HRESULT STDMETHODCALLTYPE SetSourceSize(UINT width, UINT height) final {
++    if (!width || !height || width > desc_.Width || height > desc_.Height)
++      return DXGI_ERROR_INVALID_CALL;
++    return S_OK;
++  }
++
++  HRESULT STDMETHODCALLTYPE GetSourceSize(UINT *width, UINT *height) final {
++    if (width)
++      *width = desc_.Width;
++    if (height)
++      *height = desc_.Height;
++    return S_OK;
++  }
++
++  HRESULT STDMETHODCALLTYPE SetMaximumFrameLatency(UINT latency) final {
++    if (!latency || latency > 16)
++      return DXGI_ERROR_INVALID_CALL;
++    max_latency_ = latency;
++    return S_OK;
++  }
++
++  HRESULT STDMETHODCALLTYPE GetMaximumFrameLatency(UINT *latency) final {
++    if (!latency)
++      return E_POINTER;
++    *latency = max_latency_;
++    return S_OK;
++  }
++
++  HANDLE STDMETHODCALLTYPE GetFrameLatencyWaitableObject() final {
++    HANDLE handle = nullptr;
++    DuplicateHandle(GetCurrentProcess(), latency_semaphore_, GetCurrentProcess(), &handle, 0, FALSE,
++                    DUPLICATE_SAME_ACCESS);
++    return handle;
++  }
++
++  HRESULT STDMETHODCALLTYPE SetMatrixTransform(const DXGI_MATRIX_3X2_F *matrix) final {
++    if (matrix)
++      WARN("DXGICompositionSwapChain: ignoring the matrix transform");
++    return S_OK;
++  }
++
++  HRESULT STDMETHODCALLTYPE GetMatrixTransform(DXGI_MATRIX_3X2_F *matrix) final {
++    if (!matrix)
++      return E_POINTER;
++    *matrix = {};
++    matrix->_11 = matrix->_22 = 1.0f;
++    return S_OK;
++  }
++
++  /* IDXGISwapChain3 */
++  UINT STDMETHODCALLTYPE GetCurrentBackBufferIndex() final { return 0; }
++
++  HRESULT STDMETHODCALLTYPE CheckColorSpaceSupport(DXGI_COLOR_SPACE_TYPE color_space, UINT *support) final {
++    if (!support)
++      return E_INVALIDARG;
++    *support = color_space == DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709 ? DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT : 0;
++    return S_OK;
++  }
++
++  HRESULT STDMETHODCALLTYPE SetColorSpace1(DXGI_COLOR_SPACE_TYPE color_space) final {
++    return color_space == DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709 || color_space == DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709
++               ? S_OK : DXGI_ERROR_UNSUPPORTED;
++  }
++
++  HRESULT STDMETHODCALLTYPE ResizeBuffers1(UINT count, UINT width, UINT height, DXGI_FORMAT format, UINT flags,
++                                           const UINT *node_masks, IUnknown *const *queues) final {
++    return ResizeBuffers(count, width, height, format, flags);
++  }
++
++  /* IDXGISwapChain4 */
++  HRESULT STDMETHODCALLTYPE SetHDRMetaData(DXGI_HDR_METADATA_TYPE type, UINT size, void *metadata) final {
++    return type == DXGI_HDR_METADATA_TYPE_NONE ? S_OK : DXGI_ERROR_UNSUPPORTED;
++  }
++
++private:
++  Com<IDXGIFactory2> factory_;
++  Com<ID3D11Device> device_;
++  Com<ID3D11DeviceContext> context_;
++  DXGI_SWAP_CHAIN_DESC1 desc_;
++  Com<ID3D11Texture2D> backbuffer_;
++  Com<ID3D11Texture2D> staging_;
++  std::atomic<uint64_t> present_count_{0};
++  std::atomic<HANDLE> present_event_{nullptr};
++  HANDLE latency_semaphore_ = nullptr;
++  UINT max_latency_ = 1;
++  std::mutex frame_mutex_;
++  std::vector<uint32_t> frame_;
++  UINT frame_width_ = 0, frame_height_ = 0;
++  uint64_t frame_count_ = 0;
++};
++
++HRESULT CreateCompositionSwapChain(IDXGIFactory2 *factory, IUnknown *device, const DXGI_SWAP_CHAIN_DESC1 *desc,
++                                   IDXGISwapChain1 **swapchain) {
++  InitReturnPtr(swapchain);
++  if (!device || !desc || !swapchain)
++    return DXGI_ERROR_INVALID_CALL;
++  /* Composition takes flip-model swap chains with a size. */
++  if ((desc->SwapEffect != DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL && desc->SwapEffect != DXGI_SWAP_EFFECT_FLIP_DISCARD) ||
++      !desc->Width || !desc->Height || desc->BufferCount < 2) {
++    WARN("CreateSwapChainForComposition: invalid description, swap effect ", desc->SwapEffect);
++    return DXGI_ERROR_INVALID_CALL;
++  }
++  if (!IsSupportedFormat(desc->Format)) {
++    WARN("CreateSwapChainForComposition: unsupported format ", desc->Format);
++    return DXGI_ERROR_INVALID_CALL;
++  }
++  Com<ID3D11Device> d3d11;
++  if (FAILED(device->QueryInterface(IID_PPV_ARGS(&d3d11)))) {
++    ERR("CreateSwapChainForComposition: only Direct3D 11 devices are supported");
++    return DXGI_ERROR_UNSUPPORTED;
++  }
++  auto object = new MTLDXGICompositionSwapChain(factory, d3d11.ptr(), desc);
++  HRESULT hr = object->CreateBuffers();
++  if (FAILED(hr)) {
++    object->Release();
++    return hr;
++  }
++  *swapchain = object;
++  return S_OK;
++}
++
++} // namespace dxmt
+diff --git a/src/dxgi/dxgi_composition.h b/src/dxgi/dxgi_composition.h
+new file mode 100644
+index 0000000..4b40ae8
+--- /dev/null
++++ b/src/dxgi/dxgi_composition.h
+@@ -0,0 +1,24 @@
++#pragma once
++
++#include <dxgi1_6.h>
++#include "com/com_guid.hpp"
++
++/* Riftway: a swap chain for composition (IDXGIFactory2::CreateSwapChainForComposition)
++ * has no window. Wine's dcomp.dll shows it: it reads the last presented frame through
++ * this interface and redraws the visuals when the event it gave is signaled. */
++DEFINE_COM_INTERFACE("468fc18f-7f1a-4bf3-a960-8e8b83ad9106", IRiftwayCompositionSwapChain)
++    : public IUnknown {
++  /* The last presented frame as premultiplied BGRA, opaque when the swap chain ignores
++   * alpha. With bits null, only the count and size. S_FALSE: nothing presented yet. */
++  virtual HRESULT STDMETHODCALLTYPE GetFrame(UINT64 *present_count, UINT *width, UINT *height,
++                                             void *bits, UINT pitch) = 0;
++  /* An event signaled after each Present; null to stop. */
++  virtual HRESULT STDMETHODCALLTYPE SetPresentEvent(HANDLE event) = 0;
++};
++
++namespace dxmt {
++
++HRESULT CreateCompositionSwapChain(IDXGIFactory2 *factory, IUnknown *device,
++                                   const DXGI_SWAP_CHAIN_DESC1 *desc, IDXGISwapChain1 **swapchain);
++
++} // namespace dxmt
+diff --git a/src/dxgi/dxgi_factory.cpp b/src/dxgi/dxgi_factory.cpp
+index 99a3f90..47fcd1c 100644
+--- a/src/dxgi/dxgi_factory.cpp
++++ b/src/dxgi/dxgi_factory.cpp
+@@ -1,6 +1,7 @@
+ #include "com/com_pointer.hpp"
+ #include "config/config.hpp"
+ #include "dxgi_interfaces.h"
++#include "dxgi_composition.h"
+ #include "dxgi_object.hpp"
+ #include "com/com_guid.hpp"
+ #include "log/log.hpp"
+@@ -147,10 +148,7 @@ public:
+   HRESULT STDMETHODCALLTYPE CreateSwapChainForComposition(
+       IUnknown *pDevice, const DXGI_SWAP_CHAIN_DESC1 *pDesc,
+       IDXGIOutput *pRestrictToOutput, IDXGISwapChain1 **ppSwapChain) final {
+-    InitReturnPtr(ppSwapChain);
+-
+-    ERR("Not implemented");
+-    return E_NOTIMPL;
++    return CreateCompositionSwapChain(this, pDevice, pDesc, ppSwapChain);
+   }
+ 
+   HRESULT STDMETHODCALLTYPE EnumAdapters(UINT Adapter,
+diff --git a/src/dxgi/meson.build b/src/dxgi/meson.build
+index acf8347..6895560 100644
+--- a/src/dxgi/meson.build
++++ b/src/dxgi/meson.build
+@@ -2,6 +2,7 @@ dxgi_res = wrc_generator.process('version.rc')
+ 
+ dxgi_src = [
+   'dxgi_adapter.cpp',
++  'dxgi_composition.cpp',
+   'dxgi_factory.cpp',
+   'dxgi_output.cpp',
+   'dxgi_options.cpp',

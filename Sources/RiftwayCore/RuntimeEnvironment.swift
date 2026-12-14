@@ -195,7 +195,32 @@ public enum RuntimeEnvironment {
             env["DXMT_LOG_PATH"] = nil  // stderr, into the session log
         }
         env.merge(options.environment) { $1 }
+        env[GameProfile.appendArgsVariable] = withDefaultProgramArgs(env[GameProfile.appendArgsVariable])
         return env
+    }
+
+    /// Arguments every bottle gives these programs unless a profile sets its
+    /// own (wine-append-args.patch). Edge WebView2's GPU process draws into the
+    /// launcher's window, and Wine on macOS shows nothing one process draws in
+    /// another's window: in the browser process, its frames go through Wine's
+    /// dcomp.dll (wine-dcomp.patch) and the launcher's page shows.
+    public static let defaultProgramArgs: [String: String] = [
+        "msedgewebview2.exe": "--in-process-gpu",
+    ]
+
+    /// `RIFTWAY_APPEND_ARGS` with `defaultProgramArgs` added for the programs
+    /// it does not name (case ignored, as Wine compares file names).
+    static func withDefaultProgramArgs(_ value: String?) -> String {
+        var arguments: [String: String] = [:]
+        for entry in (value ?? "").split(separator: ";") {
+            let parts = entry.split(separator: "=", maxSplits: 1).map(String.init)
+            if parts.count == 2 { arguments[parts[0]] = parts[1] }
+        }
+        let named = Set(arguments.keys.map { $0.lowercased() })
+        for (program, defaults) in defaultProgramArgs where !named.contains(program.lowercased()) {
+            arguments[program] = defaults
+        }
+        return GameProfile.appendArgs(arguments)
     }
 
     /// Errors, DLL loads with timestamps and process ids; never `+relay` or
