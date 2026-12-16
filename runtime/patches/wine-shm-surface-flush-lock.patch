@@ -1,0 +1,55 @@
+win32u: do not send the shared surface's flush message with the USER lock held.
+
+CrossOver paints a child window whose parent belongs to another process through a shared
+surface (CX HACK 23950): flushing it sends WM_WINE_FLUSHSHMSURFACE to the parent. But
+SetWindowPos flushes too, in update_surface_region(), with the USER lock held, and when
+something had just drawn there the send aborts the process: "BUG: holding USER lock".
+Edge WebView2 is such a child, and draws while its window is resized: dragging the
+launcher's edge ended WebView2 and left the window blank (Operation Phoenix Down).
+With the lock held the flush is left for the next one; the bounds stay dirty.
+
+Riftway, offered under LGPL-2.1-or-later like Wine.
+
+--- a/dlls/win32u/dce.c
++++ b/dlls/win32u/dce.c
+@@ -758,6 +758,15 @@
+ 
+     TRACE("%p\n", surface);
+ 
++    /* Riftway: the parent's process paints the surface when it gets a message, and no
++     * message can be sent with the USER lock held (update_surface_region flushes with it,
++     * from SetWindowPos). The bounds stay dirty, so the next flush paints them. */
++    if (user_lock_is_held())
++    {
++        TRACE( "USER lock held, leaving %p for the next flush\n", surface );
++        return FALSE;
++    }
++
+     params.section = HandleToLong( surface->section );
+     params.hwnd = HandleToLong( surface->header.hwnd );
+     params.info = surface->info;
+--- a/dlls/win32u/sysparams.c
++++ b/dlls/win32u/sysparams.c
+@@ -336,6 +336,12 @@
+     }
+ }
+ 
++/* Riftway: whether this thread holds the lock. */
++BOOL user_lock_is_held(void)
++{
++    return user_lock_thread == GetCurrentThreadId();
++}
++
+ static HANDLE get_display_device_init_mutex( void )
+ {
+     WCHAR bufferW[256];
+--- a/dlls/win32u/win32u_private.h
++++ b/dlls/win32u/win32u_private.h
+@@ -193,6 +193,7 @@
+ extern void user_lock(void);
+ extern void user_unlock(void);
+ extern void user_check_not_lock(void);
++extern BOOL user_lock_is_held(void);
+ 
+ /* d3dkmtc. */
+ 

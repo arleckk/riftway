@@ -1,0 +1,117 @@
+win32u: show the cursor that a child window of another process sets.
+
+The server sends WM_WINE_SETCURSOR to the process that owns the Mac window, but a cursor
+handle only means something to the process that created it: for a child window of another
+process (Edge WebView2 in its launcher) GetIconInfo fails and the Mac pointer keeps its
+last state. When that was hidden (no cursor set yet as the pointer entered), it stayed
+hidden over the whole launcher (Operation Phoenix Down).
+The owner now asks the child's process which system cursor it is, and sets its own copy.
+Any other cursor becomes the arrow: its image is not available, but the pointer is seen.
+A null cursor still hides the pointer.
+
+Riftway, offered under LGPL-2.1-or-later like Wine.
+
+--- a/dlls/win32u/cursoricon.c
++++ b/dlls/win32u/cursoricon.c
+@@ -74,9 +74,70 @@
+     return obj;
+ }
+ 
++/* Riftway: the resource ID of a cursor of this process if it is one of the system's, or 0. */
++UINT get_system_cursor_id( HCURSOR handle )
++{
++    static const WCHAR user32W[] = {'u','s','e','r','3','2','.','d','l','l'};
++    struct cursoricon_object *obj = get_icon_ptr( handle );
++    UINT i, len, id = 0;
++
++    if (!obj) return 0;
++    len = obj->module.Length / sizeof(WCHAR);
++    if (!obj->is_icon && obj->resname && IS_INTRESOURCE( obj->resname ) && len >= ARRAY_SIZE(user32W))
++    {
++        const WCHAR *name = obj->module.Buffer + len - ARRAY_SIZE(user32W);
++        for (i = 0; i < ARRAY_SIZE(user32W); i++)
++            if ((name[i] >= 'A' && name[i] <= 'Z' ? name[i] + 'a' - 'A' : name[i]) != user32W[i]) break;
++        if (i == ARRAY_SIZE(user32W)) id = LOWORD( obj->resname );
++    }
++    release_user_handle_ptr( obj );
++    return id;
++}
++
++/* Riftway: whether a handle is a cursor that another process created. */
++static BOOL is_other_process_cursor( HCURSOR handle )
++{
++    struct cursoricon_object *obj = get_user_handle_ptr( handle, NTUSER_OBJ_ICON );
++
++    if (obj == OBJ_OTHER_PROCESS) return TRUE;
++    if (obj) release_user_handle_ptr( obj );
++    return FALSE;
++}
++
++/* Riftway: this process' equivalent of a cursor set by another one, for the child window it
++ * has under the pointer. A cursor that is not the system's becomes the arrow: its image is
++ * out of reach, but the pointer has to be seen. */
++static HCURSOR get_local_cursor( HWND window, HCURSOR handle )
++{
++    UINT id = 0, depth;
++    HWND child = window;
++    POINT pt;
++
++    if (NtUserGetCursorPos( &pt ))
++    {
++        for (depth = 0; depth < 32 && is_current_process_window( child ); depth++)
++        {
++            POINT client = pt;
++            HWND next;
++
++            NtUserScreenToClient( child, &client );
++            next = NtUserChildWindowFromPointEx( child, client.x, client.y, CWP_SKIPINVISIBLE | CWP_SKIPTRANSPARENT );
++            if (!next || next == child) break;
++            child = next;
++        }
++        if (!is_current_process_window( child ))
++            id = send_message_timeout( child, WM_WINE_GETSYSTEMCURSOR, 0, (LPARAM)handle,
++                                       SMTO_ABORTIFHUNG, 200, FALSE );
++    }
++    TRACE( "cursor %p of another process, window %p: system cursor %u\n", handle, child, id );
++    if (!id) id = LOWORD( IDC_ARROW );
++    return LoadImageW( 0, MAKEINTRESOURCEW( id ), IMAGE_CURSOR, 0, 0, LR_SHARED | LR_DEFAULTSIZE );
++}
++
+ BOOL process_wine_setcursor( HWND hwnd, HWND window, HCURSOR handle )
+ {
+     TRACE( "hwnd %p, window %p, hcursor %p\n", hwnd, window, handle );
++    if (handle && is_other_process_cursor( handle )) handle = get_local_cursor( window, handle );
+     user_driver->pSetCursor( window, handle );
+     return TRUE;
+ }
+--- a/dlls/win32u/message.c
++++ b/dlls/win32u/message.c
+@@ -2274,6 +2274,8 @@
+     case WM_WINE_FLUSHSHMSURFACE: /* CX HACK 23950 */
+         process_surface_message( (struct flush_shm_surface_params *)lparam );
+         return 1;
++    case WM_WINE_GETSYSTEMCURSOR: /* Riftway */
++        return get_system_cursor_id( (HCURSOR)lparam );
+     default:
+         if (msg >= WM_WINE_FIRST_DRIVER_MSG && msg <= WM_WINE_LAST_DRIVER_MSG)
+             return user_driver->pWindowMessage( hwnd, msg, wparam, lparam );
+--- a/dlls/win32u/win32u_private.h
++++ b/dlls/win32u/win32u_private.h
+@@ -38,6 +38,7 @@
+ 
+ /* cursoricon.c */
+ extern BOOL process_wine_setcursor( HWND hwnd, HWND window, HCURSOR handle );
++extern UINT get_system_cursor_id( HCURSOR handle );
+ extern HICON alloc_cursoricon_handle( BOOL is_icon );
+ extern ULONG_PTR get_icon_param( HICON handle );
+ extern ULONG_PTR set_icon_param( HICON handle, const struct free_icon_params *params );
+--- a/include/ntuser.h
++++ b/include/ntuser.h
+@@ -660,6 +660,7 @@
+     WM_WINE_TRACKMOUSEEVENT,
+     WM_WINE_SETPIXELFORMAT,
+     WM_WINE_FLUSHSHMSURFACE, /* CX HACK 23950 */
++    WM_WINE_GETSYSTEMCURSOR, /* Riftway: which system cursor a handle of the window's process is */
+     WM_WINE_FIRST_DRIVER_MSG = 0x80001000,  /* range of messages reserved for the USER driver */
+     WM_WINE_CLIPCURSOR = 0x80001ff0, /* internal driver notification messages */
+     WM_WINE_SETCURSOR,

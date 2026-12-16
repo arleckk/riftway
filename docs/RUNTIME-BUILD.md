@@ -218,6 +218,27 @@ tengan alguna. `rw-0.1.4-spike` se desinstaló; ninguna botella lo usaba.
    runtime completo: `assemble.py` revisa las cadenas de los dos parches en `dcomp.dll`
    (x86_64 e i386) y en el `dxgi.dll` de DXMT.
 
+   **Ventana en blanco al cambiar el tamaño (`rw-0.1.15`, 2026-12-16).** Al arrastrar el borde
+   del launcher, WebView2 terminaba (sin minidump) y la ventana quedaba en blanco. No era
+   `dcomp.dll`: Wine abortaba con `BUG: holding USER lock`. CrossOver pinta una ventana cuyo
+   padre es de otro proceso con una superficie compartida (HACK 23950) que, al vaciarse, le
+   envía un mensaje al padre; `SetWindowPos` también la vacía, en `update_surface_region()`,
+   con el candado USER tomado, y ahí no se pueden enviar mensajes. Solo falla si algo acaba de
+   dibujar, así que un cambio de tamaño suelto funcionaba y un arrastre no.
+   `runtime/patches/wine-shm-surface-flush-lock.patch` deja ese vaciado para el siguiente
+   (el área sigue marcada). Probado en una copia de la botella con un programa que cambia el
+   tamaño 41 veces por arrastre: sin el parche muere en el primero; con él, tres rondas de 12
+   arrastres con los cuatro procesos vivos y la interfaz visible.
+
+   **Puntero invisible sobre el launcher (`rw-0.1.16`, 2026-12-16).** El servidor le avisa el
+   cambio de puntero al proceso dueño de la ventana de macOS, pero el identificador de un
+   cursor solo sirve en el proceso que lo creó. Con WebView2 dentro de la ventana del launcher,
+   el dueño recibía primero "sin cursor" (y lo ocultaba) y enseguida la flecha de WebView2, que
+   no podía leer (`GetIconInfoExW failed`): el puntero se quedaba oculto. Tampoco cambiaba a la
+   mano ni al de texto. `runtime/patches/wine-cursor-other-process.patch` le pregunta al otro
+   proceso cuál cursor del sistema es y pone el propio. Un cursor con imagen propia se ve como
+   flecha.
+
 ---
 
 ## 1. Entradas fijadas y herramientas

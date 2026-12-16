@@ -72,6 +72,12 @@ RIFTWAY_PATCHES = [
     # DirectComposition in software: devices, visuals, surfaces and swap chains composed
     # into the window (Edge WebView2's launchers; with dxmt-composition-swapchain.patch).
     ('wine-dcomp.patch', 'ae0165567c43e0a663890178c0b7d3a9c3e24e2171cc1572173cfcbcbeafb60e'),
+    # No message to the parent's process with the USER lock held: WebView2 ended, and its
+    # window went blank, when a launcher was resized (CrossOver HACK 23950).
+    ('wine-shm-surface-flush-lock.patch', 'b6dfedd9833cdd377581c69fabc74bea60788cbf51676129ce301396e40cb56f'),
+    # The cursor of a child window of another process: the pointer vanished over
+    # WebView2 launchers (the owner cannot read the other process' handle).
+    ('wine-cursor-other-process.patch', '1913e106477de11e697ab7fe2a6e667cb771b5c13f61030e769a7e5284821806'),
 ]
 # A string each patch adds, checked in the patched tree: a patch that silently did not
 # apply fails the build instead of shipping without it.
@@ -91,6 +97,8 @@ APPLIED = {
     'wine-append-args.patch': ('dlls/kernelbase/process.c', 'RIFTWAY_APPEND_ARGS'),
     'wine-server-scale-dpi-negative.patch': ('server/user.h', 'long long num = (long long)val * dpi_to'),
     'wine-dcomp.patch': ('dlls/dcomp/compose.c', 'IRiftwayCompositionSwapChain'),
+    'wine-shm-surface-flush-lock.patch': ('dlls/win32u/dce.c', 'user_lock_is_held()'),
+    'wine-cursor-other-process.patch': ('dlls/win32u/cursoricon.c', 'get_local_cursor( window, handle )'),
 }
 BUILD_PATH = '/build/riftway'
 # PE modules carry this date instead of the build's (runtime/sources.lock.json).
