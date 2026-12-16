@@ -58,8 +58,8 @@ public struct RiftwayHome: Sendable, Equatable {
         case alreadyInstalled(String)
         public var description: String {
             switch self {
-            case .notARuntime(let path): "\(path) is not a Riftway runtime (bin/wine and runtime.json are needed)"
-            case .alreadyInstalled(let version): "Runtime \(version) is already installed"
+            case .notARuntime(let path): tr("\(path) is not a Riftway runtime (bin/wine and runtime.json are needed)")
+            case .alreadyInstalled(let version): tr("Runtime \(version) is already installed")
             }
         }
     }

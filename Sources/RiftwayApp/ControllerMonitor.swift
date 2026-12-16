@@ -83,7 +83,7 @@ final class ControllerMonitor {
         if let hid, let devices = IOHIDManagerCopyDevices(hid) as? Set<IOHIDDevice> {
             for device in devices {
                 func number(_ key: String) -> Int? { IOHIDDeviceGetProperty(device, key as CFString) as? Int }
-                let name = IOHIDDeviceGetProperty(device, kIOHIDProductKey as CFString) as? String ?? "Control"
+                let name = IOHIDDeviceGetProperty(device, kIOHIDProductKey as CFString) as? String ?? tr("Control")
                 let family = ControllerFamily(vendorID: number(kIOHIDVendorIDKey), productID: number(kIOHIDProductIDKey))
                 let known = list.contains { $0.family == family && family != .generic }
                 if !known {

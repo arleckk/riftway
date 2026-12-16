@@ -274,9 +274,9 @@ extension ActionSet {
         case empty, exists(String), missing(String)
         public var description: String {
             switch self {
-            case .empty: "A layer needs a name"
-            case .exists(let name): "There is already a layer \(name)"
-            case .missing(let name): "There is no layer \(name)"
+            case .empty: tr("A layer needs a name")
+            case .exists(let name): tr("There is already a layer \(name)")
+            case .missing(let name): tr("There is no layer \(name)")
             }
         }
     }
@@ -318,8 +318,8 @@ public struct ControllerExport: Codable, Equatable, Sendable {
         case notAControllerFile, schema(Int)
         public var description: String {
             switch self {
-            case .notAControllerFile: "not a Riftway controller file"
-            case .schema(let version): "controller file schema \(version) is newer than this Riftway"
+            case .notAControllerFile: tr("not a Riftway controller file")
+            case .schema(let version): tr("controller file schema \(version) is newer than this Riftway")
             }
         }
     }

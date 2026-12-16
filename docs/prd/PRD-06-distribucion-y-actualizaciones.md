@@ -65,6 +65,11 @@ Implementado (`Sources/RiftwayCore/Updates/`, `Sources/RiftwayRelease/`, `script
   ID que la actual (hoy ninguno: ad hoc). La app se cierra y el `riftway apply-update` de
   la app nueva espera a que salga, intercambia los bundles con un solo `renamex_np`
   (`RENAME_SWAP`), manda la vieja a la Papelera y abre la nueva. Si algo falla, nada cambia.
+  Por defecto es automática: la versión nueva se descarga y verifica en segundo plano, la
+  biblioteca avisa que está lista ("Reabrir ahora") y, si no, entra al salir de Riftway, sin
+  reabrirlo. Se puede apagar en Ajustes; entonces, o si la carpeta de la app no se puede
+  escribir, se ofrece en una hoja como antes. Una descarga que no pasa la verificación se
+  muestra una vez y no se reintenta sola hasta volver a abrir Riftway.
 - **Runtimes** (R6): el `.tar.gz` del ensamblado, verificado y desempacado en
   `Runtimes/<versión>` (debe traer `bin/wine` y un `runtime.json` con esa versión). Las
   botellas siguen con su runtime; las nuevas usan el más reciente.
@@ -74,11 +79,12 @@ Implementado (`Sources/RiftwayCore/Updates/`, `Sources/RiftwayRelease/`, `script
 - **R8**: Ajustes › Desinstalar Riftway: cierra los juegos, desregistra y manda a la
   Papelera los puentes, los runtimes, las descargas y la app; las botellas solo si el
   jugador lo marca (si no, se quedan para reinstalar).
-- **R9**: búsqueda automática como mucho una vez al día, desactivable en Ajustes; sin
+- **R9**: búsqueda automática como mucho una vez al día (también con la app abierta por
+  días), desactivable en Ajustes; sin
   `RiftwayFeedURL` (compilando desde el código) no hay ninguna conexión.
 - **R10**: "Acerca de" lista Apache 2.0 y los componentes del runtime con sus licencias.
 - **R3**: la app pide macOS 26.0 (el mínimo del runtime) y avisa si falta Rosetta 2.
-- Release: `scripts/release.sh [--runtime …tar.gz] [--notes …]` arma en
+- Release: `scripts/release.sh [--runtime …tar.gz] [--notes …] [--notes-en …]` arma en
   `build/release/<versión>/` el DMG (arrastrar a Aplicaciones), el zip para el
   actualizador y el feed firmado. `riftway-release` (`keygen`, `sign`, `verify`, `feed`)
   no va dentro de la app; la llave privada vive fuera del repositorio

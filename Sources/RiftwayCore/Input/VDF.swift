@@ -20,8 +20,8 @@ public indirect enum VDF: Equatable, Sendable {
         case unterminated(at: Int)
         public var description: String {
             switch self {
-            case .unexpected(let token, let offset): "unexpected \(token) at character \(offset)"
-            case .unterminated(let offset): "unterminated text from character \(offset)"
+            case .unexpected(let token, let offset): tr("unexpected \(token) at character \(offset)")
+            case .unterminated(let offset): tr("unterminated text from character \(offset)")
             }
         }
     }

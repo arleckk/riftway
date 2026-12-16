@@ -2,8 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- The language for Macs set to one Riftway does not have
+	     (app/Localization has English and Spanish). -->
 	<key>CFBundleDevelopmentRegion</key>
-	<string>es</string>
+	<string>en</string>
 	<key>CFBundleExecutable</key>
 	<string>Riftway</string>
 	<key>CFBundleIdentifier</key>

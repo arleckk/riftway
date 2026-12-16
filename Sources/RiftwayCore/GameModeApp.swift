@@ -41,10 +41,10 @@ public enum GameModeApp {
 
         public var description: String {
             switch self {
-            case .notMachO: "The runtime's loader is not a 64-bit Mach-O file"
-            case .noEmbeddedInfo: "The runtime's loader has no embedded Info.plist"
-            case .noUUID: "The runtime's loader has no LC_UUID"
-            case .codesign(let output): "codesign failed: \(output)"
+            case .notMachO: tr("The runtime's loader is not a 64-bit Mach-O file")
+            case .noEmbeddedInfo: tr("The runtime's loader has no embedded Info.plist")
+            case .noUUID: tr("The runtime's loader has no LC_UUID")
+            case .codesign(let output): tr("codesign failed: \(output)")
             }
         }
     }
@@ -141,8 +141,8 @@ public enum GameModeApp {
             "LSSupportsGameMode": true,
             "GCSupportsGameMode": true,  // the key's name on macOS 14 and 15
             // The game is its own app to macOS, so its permission prompts name it.
-            "NSLocalNetworkUsageDescription": "\(name) busca otros dispositivos en tu red local.",
-            "NSMicrophoneUsageDescription": "\(name) usa el micrófono para el chat de voz.",
+            "NSLocalNetworkUsageDescription": tr("\(name) looks for other devices on your local network."),
+            "NSMicrophoneUsageDescription": tr("\(name) uses the microphone for voice chat."),
         ]
     }
 

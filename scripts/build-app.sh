@@ -53,6 +53,8 @@ PLIST
 fi
 cp LICENSE "$APP/Contents/Resources/LICENSE" 2>/dev/null || true
 cp app/Riftway.icns "$APP/Contents/Resources/Riftway.icns"
+# The translations (app/Localization): an .lproj folder per language.
+/usr/bin/python3 -I scripts/strings.py install "$APP/Contents/Resources"
 # The launchers' own icons, for the Launchers page (app/Launchers/NOTICE.md).
 mkdir -p "$APP/Contents/Resources/Launchers"
 cp app/Launchers/*.png app/Launchers/NOTICE.md "$APP/Contents/Resources/Launchers/"

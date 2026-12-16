@@ -1,0 +1,3 @@
+/* The document types in app/Info.plist. */
+"Programa de Windows" = "Windows Program";
+"Instalador de Windows" = "Windows Installer";

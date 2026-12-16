@@ -165,10 +165,10 @@ struct ControllerEditorView: View {
 
     static func modeName(_ mode: InputMode) -> String {
         switch mode {
-        case .native: "Control nativo"
-        case .desktop: "Escritorio (mouse)"
-        case .keyboard: "Teclado y mouse"
-        case .off: "Apagado"
+        case .native: tr("Control nativo")
+        case .desktop: tr("Escritorio (mouse)")
+        case .keyboard: tr("Teclado y mouse")
+        case .off: tr("Apagado")
         }
     }
 
@@ -233,10 +233,10 @@ struct ControllerEditorView: View {
 
     private var modeHelp: String {
         switch mode {
-        case .native: "El programa recibe el control como un control de Xbox. Para juegos que ya traen soporte de control."
-        case .desktop: "El stick derecho y el touchpad mueven el puntero y los botones hacen clic. Para launchers y menús; puedes cambiar cualquier botón."
-        case .keyboard: "Cada botón es una tecla o un botón del mouse, solo mientras este programa está al frente. Un botón, una tecla: sin macros ni repeticiones."
-        case .off: "Riftway no envía nada a este programa."
+        case .native: tr("El programa recibe el control como un control de Xbox. Para juegos que ya traen soporte de control.")
+        case .desktop: tr("El stick derecho y el touchpad mueven el puntero y los botones hacen clic. Para launchers y menús; puedes cambiar cualquier botón.")
+        case .keyboard: tr("Cada botón es una tecla o un botón del mouse, solo mientras este programa está al frente. Un botón, una tecla: sin macros ni repeticiones.")
+        case .off: tr("Riftway no envía nada a este programa.")
         }
     }
 
@@ -300,9 +300,9 @@ struct ControllerEditorView: View {
                     update { $0 = set }
                     layer = layerName.trimmingCharacters(in: .whitespaces)
                 } catch ActionSet.LayerError.exists(let name) {
-                    notice = "Ya hay una capa \(name)."
+                    notice = tr("Ya hay una capa \(name).")
                 } catch {
-                    notice = "Una capa necesita un nombre."
+                    notice = tr("Una capa necesita un nombre.")
                 }
             }
             Button("Cancelar", role: .cancel) {}
@@ -317,8 +317,8 @@ struct ControllerEditorView: View {
 
     static func pointerName(_ source: PointerSource) -> String {
         switch source {
-        case .leftStick: "Stick izq."
-        case .rightStick: "Stick der."
+        case .leftStick: tr("Stick izq.")
+        case .rightStick: tr("Stick der.")
         case .touchpad: "Touchpad"
         }
     }
@@ -327,12 +327,12 @@ struct ControllerEditorView: View {
 
     private var groups: [(String, [ControllerButton])] {
         var list: [(String, [ControllerButton])] = [
-            ("Botones", [.a, .b, .x, .y]),
-            ("Bumpers y gatillos", [.l1, .r1, .l2, .r2]),
-            ("Cruceta", [.dpadUp, .dpadDown, .dpadLeft, .dpadRight]),
-            ("Stick izquierdo", [.leftStickUp, .leftStickDown, .leftStickLeft, .leftStickRight, .l3]),
-            ("Stick derecho", [.rightStickUp, .rightStickDown, .rightStickLeft, .rightStickRight, .r3]),
-            ("Centro", [.start, .select]),
+            (tr("Botones"), [.a, .b, .x, .y]),
+            (tr("Bumpers y gatillos"), [.l1, .r1, .l2, .r2]),
+            (tr("Cruceta"), [.dpadUp, .dpadDown, .dpadLeft, .dpadRight]),
+            (tr("Stick izquierdo"), [.leftStickUp, .leftStickDown, .leftStickLeft, .leftStickRight, .l3]),
+            (tr("Stick derecho"), [.rightStickUp, .rightStickDown, .rightStickLeft, .rightStickRight, .r3]),
+            (tr("Centro"), [.start, .select]),
         ]
         if family.hasTouchpad { list.append(("Touchpad", [.touchpadLeft, .touchpadRight])) }
         return list
@@ -402,12 +402,12 @@ struct ControllerEditorView: View {
 
     static func outputName(_ output: ControllerOutput) -> String {
         switch output {
-        case .key(let name): "Tecla " + KeyCodes.displayName(name)
-        case .mouse(.left): "Clic izquierdo"
-        case .mouse(.right): "Clic derecho"
-        case .mouse(.middle): "Clic central"
-        case .holdLayer(let name): "Mantener capa \(name)"
-        case .none: "Nada"
+        case .key(let name): tr("Tecla ") + KeyCodes.displayName(name)
+        case .mouse(.left): tr("Clic izquierdo")
+        case .mouse(.right): tr("Clic derecho")
+        case .mouse(.middle): tr("Clic central")
+        case .holdLayer(let name): tr("Mantener capa \(name)")
+        case .none: tr("Nada")
         }
     }
 
@@ -454,7 +454,7 @@ struct ControllerEditorView: View {
                     layout = fromProfile
                     program = fromProfile.programs.keys.sorted().first ?? Self.otherPrograms
                     layer = nil
-                    notice = "Mapeo del perfil de \(profile.name). Guarda para aplicarlo."
+                    notice = tr("Mapeo del perfil de \(profile.name). Guarda para aplicarlo.")
                 }
                 .help("Reemplaza la configuración de este juego por la que trae su perfil")
             }
@@ -472,7 +472,7 @@ struct ControllerEditorView: View {
                     try library.saveController(layout, for: entry)
                     dismiss()
                 } catch {
-                    notice = "No se pudo guardar: \(error)"
+                    notice = tr("No se pudo guardar: \(String(describing: error))")
                 }
             }
             .keyboardShortcut(.defaultAction)
@@ -484,7 +484,7 @@ struct ControllerEditorView: View {
     private func importFile() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json, UTType(filenameExtension: "vdf") ?? .data]
-        panel.message = "Elige una configuración de control de Riftway (.json) o de Steam Input (controller_*.vdf)"
+        panel.message = tr("Elige una configuración de control de Riftway (.json) o de Steam Input (controller_*.vdf)")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         if url.pathExtension.lowercased() == "json" {
             do {
@@ -492,14 +492,14 @@ struct ControllerEditorView: View {
                 layout.merge(file.layout)
                 program = file.layout.programs.keys.sorted().first ?? program
                 layer = nil
-                notice = "Importado de \(url.lastPathComponent)" + (file.game.map { " (hecho para \($0))" } ?? "") + ". Revisa y guarda."
+                notice = tr("Importado de \(url.lastPathComponent)") + (file.game.map { tr(" (hecho para \($0))") } ?? "") + tr(". Revisa y guarda.")
             } catch {
-                notice = "\(url.lastPathComponent) no es una configuración de control de Riftway."
+                notice = tr("\(url.lastPathComponent) no es una configuración de control de Riftway.")
             }
             return
         }
         guard program != nil, program != Self.otherPrograms else {
-            notice = "Elige primero el programa al que va la configuración de Steam."
+            notice = tr("Elige primero el programa al que va la configuración de Steam.")
             return
         }
         do {
@@ -510,7 +510,7 @@ struct ControllerEditorView: View {
                 layout.programs[program] = controls
             }
             layer = nil
-            notice = "Importado de \(url.lastPathComponent)" + (result.skipped.isEmpty ? "." : "; se omitió lo que solo hace Steam (\(result.skipped.count)).")
+            notice = tr("Importado de \(url.lastPathComponent)") + (result.skipped.isEmpty ? "." : tr("; se omitió lo que solo hace Steam (\(result.skipped.count))."))
         } catch {
             notice = "\(error)"
         }
@@ -521,13 +521,13 @@ struct ControllerEditorView: View {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.json]
         panel.nameFieldStringValue = "\(entry.game.name) - control.json"
-        panel.message = "Guarda la configuración de control de \(entry.game.name) (todos sus programas)"
+        panel.message = tr("Guarda la configuración de control de \(entry.game.name) (todos sus programas)")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             try ControllerExport(game: entry.game.name, layout: layout).data().write(to: url, options: .atomic)
-            notice = "Exportado a \(url.lastPathComponent)."
+            notice = tr("Exportado a \(url.lastPathComponent).")
         } catch {
-            notice = "No se pudo exportar: \(error)"
+            notice = tr("No se pudo exportar: \(String(describing: error))")
         }
     }
 }

@@ -20,11 +20,18 @@ public struct ReleaseManifest: Sendable, Equatable {
         public var version: String
         public var build: Int
         public var minimumMacOS: String
+        /// What changed, in Spanish, and in English when the release has it.
         public var notes: String?
+        public var notesEnglish: String?
         /// A zip of `Riftway.app` (`ditto -c -k --keepParent`).
         public var download: Download
 
-        enum CodingKeys: String, CodingKey { case version, build, notes, download, minimumMacOS = "minimum_macos" }
+        enum CodingKeys: String, CodingKey { case version, build, notes, download, notesEnglish = "notes_en", minimumMacOS = "minimum_macos" }
+
+        /// The notes for a player who reads `language` (`es`, `en`).
+        public func notes(for language: String?) -> String? {
+            language?.hasPrefix("es") == true ? notes ?? notesEnglish : notesEnglish ?? notes
+        }
     }
 
     public struct RuntimeRelease: Codable, Sendable, Equatable {
@@ -73,11 +80,11 @@ public struct ReleaseManifest: Sendable, Equatable {
 
         public var description: String {
             switch self {
-            case .badSignature: "the release feed's signature is not from Riftway's release key"
-            case .malformed(let why): "the release feed is malformed: \(why)"
-            case .schema(let version): "the release feed uses schema \(version); update Riftway by hand"
-            case .older(let date): "the release feed is older than one already seen (\(date))"
-            case .badHash(let hash): "not a SHA-256: \(hash)"
+            case .badSignature: tr("the release feed's signature is not from Riftway's release key")
+            case .malformed(let why): tr("the release feed is malformed: \(why)")
+            case .schema(let version): tr("the release feed uses schema \(version); update Riftway by hand")
+            case .older(let date): tr("the release feed is older than one already seen (\(date))")
+            case .badHash(let hash): tr("not a SHA-256: \(hash)")
             }
         }
     }

@@ -4,7 +4,7 @@
 #   Riftway-<version>.zip   what the app's updater downloads
 #   feed.json, feed.json.sig  the signed feed (app, runtimes, profiles)
 #
-#   scripts/release.sh [--runtime work/runtime/artifacts/<version>.tar.gz]... [--notes "TEXT"]
+#   scripts/release.sh [--runtime work/runtime/artifacts/<version>.tar.gz]... [--notes "TEXT"] [--notes-en "TEXT"]
 #
 # The version comes from app/Info.plist. Signing needs the release key
 # (riftway-release keygen; $RIFTWAY_RELEASE_KEY or ~/.riftway/release-signing.key).
@@ -14,10 +14,12 @@ set -eu
 cd "$(dirname "$0")/.."
 RUNTIMES=""
 NOTES=""
+NOTES_EN=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --runtime) RUNTIMES="$RUNTIMES --runtime $2"; shift 2 ;;
         --notes) NOTES="$2"; shift 2 ;;
+        --notes-en) NOTES_EN="$2"; shift 2 ;;
         *) echo "unknown option $1" >&2; exit 64 ;;
     esac
 done
@@ -46,15 +48,11 @@ ditto build/Riftway.app "$STAGE/Riftway.app"
 ln -s /Applications "$STAGE/Applications"
 hdiutil create -quiet -volname "Riftway $VERSION" -srcfolder "$STAGE" -fs APFS -format UDZO "$OUT/Riftway-$VERSION.dmg"
 
-if [ -n "$NOTES" ]; then
-    # shellcheck disable=SC2086
-    "$TOOL" feed --out "$OUT" --app-zip "$OUT/Riftway-$VERSION.zip" --app-version "$VERSION" --build "$BUILD" \
-        --minimum-macos "$MINIMUM" --notes "$NOTES" $RUNTIMES --profiles profiles
-else
-    # shellcheck disable=SC2086
-    "$TOOL" feed --out "$OUT" --app-zip "$OUT/Riftway-$VERSION.zip" --app-version "$VERSION" --build "$BUILD" \
-        --minimum-macos "$MINIMUM" $RUNTIMES --profiles profiles
-fi
+set -- feed --out "$OUT" --app-zip "$OUT/Riftway-$VERSION.zip" --app-version "$VERSION" --build "$BUILD" --minimum-macos "$MINIMUM"
+[ -z "$NOTES" ] || set -- "$@" --notes "$NOTES"
+[ -z "$NOTES_EN" ] || set -- "$@" --notes-en "$NOTES_EN"
+# shellcheck disable=SC2086
+"$TOOL" "$@" $RUNTIMES --profiles profiles
 "$TOOL" sign "$OUT/feed.json"
 "$TOOL" verify "$OUT/feed.json"
 echo "Release $VERSION in $OUT"

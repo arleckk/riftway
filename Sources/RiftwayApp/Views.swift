@@ -125,9 +125,9 @@ struct LibraryView: View {
     }
 
     private var hints: [(ControllerButton, String)] {
-        if !path.isEmpty { return [(.a, "Jugar"), (.l1, "Pestaña"), (.b, "Volver"), (.start, "Modo sillón")] }
-        if navigable.isEmpty { return [(.l1, "Sección"), (.start, "Modo sillón")] }
-        return [(.a, "Abrir"), (.y, "Jugar"), (.l1, "Sección"), (.start, "Modo sillón")]
+        if !path.isEmpty { return [(.a, tr("Jugar")), (.l1, tr("Pestaña")), (.b, tr("Volver")), (.start, tr("Modo sillón"))] }
+        if navigable.isEmpty { return [(.l1, tr("Sección")), (.start, tr("Modo sillón"))] }
+        return [(.a, tr("Abrir")), (.y, tr("Jugar")), (.l1, tr("Sección")), (.start, tr("Modo sillón"))]
     }
 
     /// A controller command in the window. On a game's page only ○ is the
@@ -167,7 +167,7 @@ struct LibraryView: View {
 
     @ViewBuilder private var detail: some View {
         switch item ?? .library {
-        case .library: LibraryPage(model: model, library: library, search: $search, isTargeted: isTargeted, pad: pad, open: open)
+        case .library: LibraryPage(model: model, library: library, updates: updates, search: $search, isTargeted: isTargeted, pad: pad, open: open)
         case .playing: PlayingPage(library: library, pad: pad, open: open)
         case .launchers: LaunchersPage(model: model, library: library)
         case .runtimes: RuntimesPage(library: library)
@@ -204,7 +204,7 @@ private struct SidebarFooter: View {
                     Image(systemName: "gamecontroller.fill").foregroundStyle(Theme.cyan)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(pad.name).font(.caption.weight(.medium)).lineLimit(1)
-                        Text(pad.batteryText ?? "Conectado")
+                        Text(pad.batteryText ?? tr("Conectado"))
                             .font(.caption2).foregroundStyle(.secondary)
                     }
                 }
@@ -216,7 +216,7 @@ private struct SidebarFooter: View {
             Button {
                 NSApp.sendAction(Selector(("toggleCouchMode:")), to: nil, from: nil)
             } label: {
-                FooterLabel(title: "Modo sillón", symbol: "sofa")
+                FooterLabel(title: tr("Modo sillón"), symbol: "sofa")
             }
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
@@ -224,7 +224,7 @@ private struct SidebarFooter: View {
             Button {
                 NSApp.sendAction(Selector(("showSettings:")), to: nil, from: nil)
             } label: {
-                FooterLabel(title: "Ajustes", symbol: "gearshape")
+                FooterLabel(title: tr("Ajustes"), symbol: "gearshape")
             }
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
@@ -253,6 +253,7 @@ private struct FooterLabel: View {
 private struct LibraryPage: View {
     @Bindable var model: AppModel
     @Bindable var library: LibraryModel
+    let updates: UpdateModel
     @Binding var search: String
     let isTargeted: Bool
     let pad: PadNavigation
@@ -262,18 +263,22 @@ private struct LibraryPage: View {
         let shown = library.entries.filter { search.isEmpty || $0.game.name.localizedCaseInsensitiveContains(search) }
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
+                if let version = updates.ready?.version {
+                    PageNotice(symbol: "arrow.down.circle.fill", text: tr("Riftway \(version) ya se descargó y se instala al salir de Riftway."),
+                               action: (tr("Reabrir ahora"), { updates.relaunch() }))
+                }
                 if SystemRequirements.needsRosetta {
                     PageNotice(symbol: "exclamationmark.triangle.fill",
-                               text: "Los juegos de Windows necesitan Rosetta 2. Instálalo desde Terminal con: softwareupdate --install-rosetta")
+                               text: tr("Los juegos de Windows necesitan Rosetta 2. Instálalo desde Terminal con: softwareupdate --install-rosetta"))
                 }
                 if library.runtimes.isEmpty {
-                    PageNotice(symbol: "shippingbox", text: "Falta el runtime de Windows. Mientras no haya descargas, elige un runtime compilado.",
-                               action: ("Elegir runtime…", { library.chooseRuntime() }))
+                    PageNotice(symbol: "shippingbox", text: tr("Falta el runtime de Windows. Mientras no haya descargas, elige un runtime compilado."),
+                               action: (tr("Elegir runtime…"), { library.chooseRuntime() }))
                 }
                 ForEach(library.disconnected, id: \.path) { folder in
                     let names = folder.games.values.sorted().joined(separator: ", ")
                     PageNotice(symbol: "externaldrive.badge.xmark",
-                               text: "\(BottleLocations.driveName(folder.url)) no está conectado. Conéctalo para jugar \(names).")
+                               text: tr("\(BottleLocations.driveName(folder.url)) no está conectado. Conéctalo para jugar \(names)."))
                 }
                 if library.entries.isEmpty {
                     EmptyLibrary(isTargeted: isTargeted, choose: { model.chooseFiles() }, launchers: { model.requestedSection = .launchers })
@@ -381,7 +386,7 @@ private struct RuntimeRow: View {
                             .background(Capsule().fill(Theme.violet.opacity(0.14)))
                     }
                 }
-                Text(games.isEmpty ? "Sin juegos" : games.joined(separator: ", "))
+                Text(games.isEmpty ? tr("Sin juegos") : games.joined(separator: ", "))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
@@ -492,7 +497,7 @@ struct AnalysisView: View {
     let remaining: Int
     let canInstall: Bool
     /// Where the new bottle goes, and whether its disk is disconnected.
-    var location: (title: String, missing: Bool) = ("Esta Mac", false)
+    var location: (title: String, missing: Bool) = (tr("Esta Mac"), false)
     let close: () -> Void
     let install: (InstallerReport) -> Void
 
@@ -542,15 +547,15 @@ struct AnalysisView: View {
 
     private var note: String? {
         guard let report = file.report else { return nil }
-        if (isInstaller || isPortable) && !canInstall { return "Falta el runtime de Windows." }
+        if (isInstaller || isPortable) && !canInstall { return tr("Falta el runtime de Windows.") }
         guard isInstaller || isPortable else { return nil }
-        if location.missing { return "\(location.title) no está conectado: conéctalo o cambia el lugar en Ajustes." }
-        let place = location.title == "Esta Mac" ? "" : " en \(location.title)"
+        if location.missing { return tr("\(location.title) no está conectado: conéctalo o cambia el lugar en Ajustes.") }
+        let place = location.title == tr("Esta Mac") ? "" : tr(" en \(location.title)")
         if isPortable {
             let (_, wholeFolder) = Installation.portableSource(for: report.file)
-            return (wholeFolder ? "Se copia su carpeta a una botella nueva" : "Se copia el programa a una botella nueva") + place + "."
+            return (wholeFolder ? tr("Se copia su carpeta a una botella nueva") : tr("Se copia el programa a una botella nueva")) + place + "."
         }
-        return place.isEmpty ? nil : "Se instala\(place)."
+        return place.isEmpty ? nil : tr("Se instala\(place).")
     }
 }
 
@@ -609,10 +614,10 @@ struct InstallView: View {
 
     private var title: String {
         switch job.phase {
-        case .result: job.result.isEmpty ? (job.result.uninstall.isEmpty ? "El instalador no dejó nada para abrir" : "Componente instalado")
-                                         : "Listo: \(job.name)"
-        case .failed: "No se completó la instalación"
-        default: "Instalando \(job.name)"
+        case .result: job.result.isEmpty ? (job.result.uninstall.isEmpty ? tr("El instalador no dejó nada para abrir") : tr("Componente instalado"))
+                                         : tr("Listo: \(job.name)")
+        case .failed: tr("No se completó la instalación")
+        default: tr("Instalando \(job.name)")
         }
     }
 
@@ -638,10 +643,10 @@ struct InstallView: View {
 
     private func stageText(_ stage: Installation.Stage) -> String {
         switch stage {
-        case .creatingBottle: "Preparando una botella nueva de Windows…"
-        case .copyingInstaller: "Copiando a la botella…"
-        case .runningInstaller: "Esperando al instalador…"
-        case .discovering: "Buscando lo que instaló…"
+        case .creatingBottle: tr("Preparando una botella nueva de Windows…")
+        case .copyingInstaller: tr("Copiando a la botella…")
+        case .runningInstaller: tr("Esperando al instalador…")
+        case .discovering: tr("Buscando lo que instaló…")
         }
     }
 }
@@ -720,7 +725,7 @@ private struct InstallResultView: View {
 
     private func label(_ program: DiscoveredProgram) -> String {
         switch program.target {
-        case .web(let url): "\(program.name) (sitio: \(URL(string: url)?.host ?? url))"
+        case .web(let url): tr("\(program.name) (sitio: \(URL(string: url)?.host ?? url))")
         case .executable(let path, _): "\(program.name) (\(path.split(separator: "\\").last ?? ""))"
         }
     }
@@ -736,7 +741,7 @@ struct ReportContent: View {
                     .frame(width: 56, height: 56)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(report.displayName).font(.title2.weight(.semibold)).lineLimit(2)
-                    let subtitle = [report.company, report.version.map { "versión \($0)" }].compactMap { $0 }.joined(separator: " · ")
+                    let subtitle = [report.company, report.version.map { tr("versión \($0)") }].compactMap { $0 }.joined(separator: " · ")
                     if !subtitle.isEmpty { Text(subtitle).foregroundStyle(.secondary) }
                     Text(ReportText.kind(report.kind))
                         .font(.caption.weight(.medium))
@@ -751,13 +756,13 @@ struct ReportContent: View {
             }
 
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 14, verticalSpacing: 8) {
-                Fact("Archivo", "\(report.file.lastPathComponent) · \(ReportText.size(report.fileSize))")
-                if let arch = report.architecture { Fact("Arquitectura", arch) }
-                if let origin = ReportText.origin(report.origin) { Fact("Descargado de", origin) }
-                if let level = ReportText.executionLevel(report.executionLevel) { Fact("Permisos", level) }
-                if report.isDotNet { Fact("Requiere", ".NET (se instalará en la botella)") }
+                Fact(tr("Archivo"), "\(report.file.lastPathComponent) · \(ReportText.size(report.fileSize))")
+                if let arch = report.architecture { Fact(tr("Arquitectura"), arch) }
+                if let origin = ReportText.origin(report.origin) { Fact(tr("Descargado de"), origin) }
+                if let level = ReportText.executionLevel(report.executionLevel) { Fact(tr("Permisos"), level) }
+                if report.isDotNet { Fact(tr("Requiere"), tr(".NET (se instalará en la botella)")) }
                 if !report.companions.isEmpty {
-                    Fact("Archivos adicionales", report.companions.map(\.lastPathComponent).joined(separator: ", "))
+                    Fact(tr("Archivos adicionales"), report.companions.map(\.lastPathComponent).joined(separator: ", "))
                 }
             }
 
@@ -845,8 +850,8 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section("Archivos de Windows") {
-                row("Programas (.exe)", FileAssociation.executable)
-                row("Instaladores (.msi)", FileAssociation.installer)
+                row(tr("Programas (.exe)"), FileAssociation.executable)
+                row(tr("Instaladores (.msi)"), FileAssociation.installer)
                 if !FileAssociation.isRiftwayDefaultForAll {
                     Button("Abrir ambos con Riftway") {
                         Task { await FileAssociation.makeRiftwayDefault(); refresh += 1 }
@@ -854,6 +859,7 @@ struct SettingsView: View {
                 }
             }
             LocationSettings(library: library)
+            LanguageSettings(updates: updates, library: library)
             UpdateSettings(updates: updates)
             UninstallSettings(library: library)
         }
@@ -868,7 +874,7 @@ struct SettingsView: View {
             if FileAssociation.isRiftwayDefault(for: type) {
                 Label("Riftway", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
             } else {
-                Text(FileAssociation.handlerName(for: type) ?? "Ninguna app").foregroundStyle(.secondary)
+                Text(FileAssociation.handlerName(for: type) ?? tr("Ninguna app")).foregroundStyle(.secondary)
             }
         }
     }
@@ -888,7 +894,7 @@ private struct LocationSettings: View {
                 Text("Esta Mac").tag(home.path)
                 ForEach(locations.folders, id: \.path) { folder in
                     let available = BottleLocations.isAvailable(folder.url)
-                    Text(BottleLocations.title(folder.url) + (available ? "" : " (desconectado)")).tag(folder.path)
+                    Text(BottleLocations.title(folder.url) + (available ? "" : tr(" (desconectado)"))).tag(folder.path)
                 }
             }
             ForEach(locations.folders, id: \.path) { folder in
@@ -899,7 +905,7 @@ private struct LocationSettings: View {
                     }
                 } label: {
                     Text(BottleLocations.title(folder.url))
-                    Text(BottleLocations.isAvailable(folder.url) ? Self.count(folder.games.count) : "Desconectado · " + Self.count(folder.games.count))
+                    Text(BottleLocations.isAvailable(folder.url) ? Self.count(folder.games.count) : tr("Desconectado · ") + Self.count(folder.games.count))
                 }
                 .contextMenu {
                     Button("Mostrar en Finder") { NSWorkspace.shared.activateFileViewerSelecting([folder.url]) }
@@ -907,7 +913,7 @@ private struct LocationSettings: View {
                 }
             }
             Button("Agregar ubicación…") {
-                if let root = library.chooseLocation(message: "Elige dónde instalar los juegos nuevos (un disco APFS o Mac OS Extended). Riftway crea ahí una carpeta Riftway.") {
+                if let root = library.chooseLocation(message: tr("Elige dónde instalar los juegos nuevos (un disco APFS o Mac OS Extended). Riftway crea ahí una carpeta Riftway.")) {
                     library.setInstallLocation(root)
                 }
             }
@@ -919,7 +925,7 @@ private struct LocationSettings: View {
         }
     }
 
-    private static func count(_ n: Int) -> String { n == 1 ? "1 juego" : "\(n) juegos" }
+    private static func count(_ n: Int) -> String { n == 1 ? tr("1 juego") : tr("\(n) juegos") }
 }
 
 /// What Play starts: what the installer left, a launch link the player pastes
@@ -1012,17 +1018,17 @@ struct PlaySettingsView: View {
 
     private var discoveredLabel: String {
         switch entry.game.primary?.target {
-        case .web(let url)?: "Lo que dejó el instalador: el sitio (\(URL(string: url)?.host ?? url))"
-        case .executable(let path, _)?: "Lo que dejó el instalador: \(path.split(separator: "\\").last ?? "")"
-        case nil: "Lo que dejó el instalador"
+        case .web(let url)?: tr("Lo que dejó el instalador: el sitio (\(URL(string: url)?.host ?? url))")
+        case .executable(let path, _)?: tr("Lo que dejó el instalador: \(path.split(separator: "\\").last ?? "")")
+        case nil: tr("Lo que dejó el instalador")
         }
     }
 
     private var linkStatus: String {
         guard let date = entry.secrets.savedDate(account: entry.game.secretAccount) else {
-            return "Aún no hay enlace guardado: la próxima vez que des Start en el sitio, se recordará."
+            return tr("Aún no hay enlace guardado: la próxima vez que des Start en el sitio, se recordará.")
         }
-        return "Enlace guardado " + date.formatted(.relative(presentation: .named)) + "."
+        return tr("Enlace guardado ") + date.formatted(.relative(presentation: .named)) + "."
     }
 
     private var canSave: Bool {

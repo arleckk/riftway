@@ -20,9 +20,9 @@ public final class Installation: @unchecked Sendable {
         case locationMissing(drive: String)
         public var description: String {
             switch self {
-            case .notAnInstaller: "This file is not a Windows installer or program Riftway can run"
-            case .stopped: "The installation was stopped"
-            case .locationMissing(let drive): "\(drive) is not connected; connect it or choose where new games go (riftway locations default)"
+            case .notAnInstaller: tr("This file is not a Windows installer or program Riftway can run")
+            case .stopped: tr("The installation was stopped")
+            case .locationMissing(let drive): tr("\(drive) is not connected; connect it or choose where new games go (riftway locations default)")
             }
         }
     }

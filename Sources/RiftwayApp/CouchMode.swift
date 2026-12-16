@@ -16,8 +16,8 @@ final class CouchMode {
 
         var title: String {
             switch self {
-            case .library: "Biblioteca"
-            case .playing: "Jugando"
+            case .library: tr("Biblioteca")
+            case .playing: tr("Jugando")
             }
         }
     }
@@ -67,21 +67,21 @@ final class CouchMode {
     func isRunning(_ entry: LibraryEntry) -> Bool { library.running.contains(entry.id) }
 
     var options: [Option] {
-        guard let entry = selected else { return [Option(title: "Salir del modo sillón", symbol: "xmark") { [weak self] in self?.close() }] }
+        guard let entry = selected else { return [Option(title: tr("Salir del modo sillón"), symbol: "xmark") { [weak self] in self?.close() }] }
         var list: [Option] = []
         if isRunning(entry) {
-            list.append(Option(title: "Detener", symbol: "stop.fill") { [weak self] in self?.library.stop(entry) })
+            list.append(Option(title: tr("Detener"), symbol: "stop.fill") { [weak self] in self?.library.stop(entry) })
         } else if entry.canPlay {
-            list.append(Option(title: "Jugar", symbol: "play.fill") { [weak self] in self?.library.play(entry) })
+            list.append(Option(title: tr("Jugar"), symbol: "play.fill") { [weak self] in self?.library.play(entry) })
         }
         for program in entry.game.programs where program.id != entry.game.primary?.id {
-            list.append(Option(title: "Abrir \(program.name)", symbol: "macwindow") { [weak self] in self?.library.play(entry, program: program) })
+            list.append(Option(title: tr("Abrir \(program.name)"), symbol: "macwindow") { [weak self] in self?.library.play(entry, program: program) })
         }
-        list.append(Option(title: "Ver en Riftway", symbol: "rectangle.on.rectangle") { [weak self] in
+        list.append(Option(title: tr("Ver en Riftway"), symbol: "rectangle.on.rectangle") { [weak self] in
             self?.close()
             self?.showPage(entry)
         })
-        list.append(Option(title: "Salir del modo sillón", symbol: "xmark") { [weak self] in self?.close() })
+        list.append(Option(title: tr("Salir del modo sillón"), symbol: "xmark") { [weak self] in self?.close() })
         return list
     }
 
@@ -295,7 +295,7 @@ private struct CouchHero: View {
     var body: some View {
         let running = mode.isRunning(entry)
         VStack(alignment: .leading, spacing: 14) {
-            Text(running ? "Jugando" : ReportText.status(entry.compatibility.status))
+            Text(running ? tr("Jugando") : ReportText.status(entry.compatibility.status))
                 .font(.headline)
                 .padding(.horizontal, 12).padding(.vertical, 5)
                 .background(Capsule().fill(running ? Theme.cyan.opacity(0.3) : .white.opacity(0.18)))
@@ -367,15 +367,15 @@ private struct CouchHints: View {
         HStack(spacing: 26) {
             Spacer()
             if let family = mode.controllers.pads.first?.family {
-                hint(family.label(.a), "Jugar")
-                hint(family.label(.y), "Opciones")
-                hint(family.label(.b), "Salir")
-                hint("\(family.label(.l1)) \(family.label(.r1))", "Sección")
+                hint(family.label(.a), tr("Jugar"))
+                hint(family.label(.y), tr("Opciones"))
+                hint(family.label(.b), tr("Salir"))
+                hint("\(family.label(.l1)) \(family.label(.r1))", tr("Sección"))
             } else {
-                hint("Return", "Jugar")
-                hint("Espacio", "Opciones")
-                hint("Esc", "Salir")
-                hint("Tab", "Sección")
+                hint("Return", tr("Jugar"))
+                hint(tr("Espacio"), tr("Opciones"))
+                hint("Esc", tr("Salir"))
+                hint("Tab", tr("Sección"))
             }
         }
         .padding(.horizontal, 64).padding(.bottom, 36)

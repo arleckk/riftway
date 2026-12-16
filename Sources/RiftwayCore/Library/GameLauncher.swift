@@ -15,9 +15,9 @@ public enum GameLauncher {
         case badWebAddress(String)
         public var description: String {
             switch self {
-            case .runtimeMissing(let version): "The runtime \(version) this game uses is not installed"
-            case .noProgram: "This game has no program to start"
-            case .badWebAddress(let url): "Not a web address: \(url)"
+            case .runtimeMissing(let version): tr("The runtime \(version) this game uses is not installed")
+            case .noProgram: tr("This game has no program to start")
+            case .badWebAddress(let url): tr("Not a web address: \(url)")
             }
         }
     }

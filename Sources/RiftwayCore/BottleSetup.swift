@@ -4,7 +4,7 @@ import Foundation
 public enum ProcessRunner {
     public struct Timeout: Error, CustomStringConvertible {
         public let command: String
-        public var description: String { "timed out: \(command)" }
+        public var description: String { tr("timed out: \(command)") }
     }
 
     public enum Output: Sendable { case discard, inherit, file(URL) }
@@ -96,11 +96,11 @@ public struct BottleSetup: Sendable {
 
         public var description: String {
             switch self {
-            case .runtimeMissing(let path): "No runtime at \(path) (bin/wine missing)"
-            case .alreadyExists(let path): "A bottle already exists at \(path)"
-            case .step(let step, let status): "\(step) failed with status \(status) (see the bottle's logs/)"
-            case .noPrefix: "wineboot finished without creating system.reg"
-            case .noZink: "This runtime has no Zink (OpenGL on Vulkan): update the runtime or choose Apple's OpenGL"
+            case .runtimeMissing(let path): tr("No runtime at \(path) (bin/wine missing)")
+            case .alreadyExists(let path): tr("A bottle already exists at \(path)")
+            case .step(let step, let status): tr("\(step) failed with status \(status) (see the bottle's logs/)")
+            case .noPrefix: tr("wineboot finished without creating system.reg")
+            case .noZink: tr("This runtime has no Zink (OpenGL on Vulkan): update the runtime or choose Apple's OpenGL")
             }
         }
     }

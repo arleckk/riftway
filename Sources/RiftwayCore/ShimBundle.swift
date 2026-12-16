@@ -90,8 +90,15 @@ public enum ShimBundle {
     public enum Failure: Error, CustomStringConvertible {
         case tool(String, Int32, String)
         public var description: String {
-            switch self { case .tool(let name, let code, let out): "\(name) failed (\(code)): \(out)" }
+            switch self { case .tool(let name, let code, let out): tr("\(name) failed (\(code)): \(out)") }
         }
+    }
+
+    /// What the bridge tells the player when it cannot start the game.
+    public static func cannotOpenTitle(_ name: String) -> String { tr("\(name) could not open the link") }
+    public static func driveMissingTitle(_ name: String, drive: String) -> String { tr("\(name) is on \(drive)") }
+    public static func driveMissingMessage(_ name: String, drive: String) -> String {
+        tr("Connect \(drive) and open \(name) again: its bottle is there.")
     }
 
     public static func slug(_ name: String) -> String {
@@ -144,6 +151,7 @@ public enum ShimBundle {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             try encoder.encode(config).write(to: stagingContents.appendingPathComponent("Resources/" + configName))
+            try Localization.copyTranslations(into: stagingContents.appendingPathComponent("Resources"))
             try sign(staging)
             if fm.fileExists(atPath: app.path) {
                 _ = try fm.replaceItemAt(app, withItemAt: staging)

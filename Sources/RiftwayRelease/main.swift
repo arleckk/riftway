@@ -14,7 +14,7 @@ riftway-release — signing keys and the update feed (PRD-06)
       Write <file>.sig: the base64 Ed25519 signature of its bytes.
   riftway-release verify <feed.json> [--public-key B64]
       Check feed.json.sig (against ReleaseKeys.trusted by default) and print the feed.
-  riftway-release feed --out DIR [--app-zip FILE --app-version V --build N --minimum-macos V [--notes TEXT]]
+  riftway-release feed --out DIR [--app-zip FILE --app-version V --build N --minimum-macos V [--notes TEXT] [--notes-en TEXT]]
                        [--runtime FILE.tar.gz]... [--profiles DIR]
       Copy the files into DIR and write DIR/feed.json, with addresses relative
       to the feed, sizes and SHA-256. A runtime's version and minimum macOS come
@@ -85,6 +85,7 @@ func makeFeed(_ values: [String: [String]]) throws {
         var app: [String: Any] = ["version": version, "build": build, "minimum_macos": minimum,
                                   "download": try publish(URL(fileURLWithPath: zip), into: out)]
         if let notes = values["--notes"]?.first { app["notes"] = notes }
+        if let notes = values["--notes-en"]?.first { app["notes_en"] = notes }
         feed["app"] = app
     }
 

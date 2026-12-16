@@ -5,9 +5,18 @@ import SwiftUI
 /// One game: its cover's colors as a header with Play, and what the per-game
 /// menu had, in tabs (PRD-04 R1.3).
 struct GamePage: View {
-    enum Tab: String, CaseIterable, Identifiable {
-        case summary = "Resumen", controls = "Control", compatibility = "Compatibilidad", advanced = "Avanzado"
+    enum Tab: CaseIterable, Identifiable {
+        case summary, controls, compatibility, advanced
         var id: Self { self }
+
+        var title: String {
+            switch self {
+            case .summary: tr("Resumen")
+            case .controls: tr("Control")
+            case .compatibility: tr("Compatibilidad")
+            case .advanced: tr("Avanzado")
+            }
+        }
     }
 
     let id: String
@@ -36,7 +45,7 @@ struct GamePage: View {
                     GameHeader(entry: entry, library: library, controls: { controllerSettings = true })
                     VStack(alignment: .leading, spacing: 18) {
                         Picker("Sección", selection: $tab) {
-                            ForEach(Tab.allCases) { Text($0.rawValue).tag($0) }
+                            ForEach(Tab.allCases) { Text($0.title).tag($0) }
                         }
                         .pickerStyle(.segmented)
                         .labelsHidden()
@@ -166,9 +175,9 @@ private struct GameHeader: View {
     }
 
     private var problem: String? {
-        if entry.runtime == nil { return "Falta el runtime \(entry.record.runtimeVersion)" }
-        if GameLauncher.primaryIsMissing(entry) { return "Falta el programa: revisa Configurar Jugar, en Avanzado" }
-        if entry.game.primary == nil && entry.game.customLaunch == nil { return "Sin programa para abrir" }
+        if entry.runtime == nil { return tr("Falta el runtime \(entry.record.runtimeVersion)") }
+        if GameLauncher.primaryIsMissing(entry) { return tr("Falta el programa: revisa Configurar Jugar, en Avanzado") }
+        if entry.game.primary == nil && entry.game.customLaunch == nil { return tr("Sin programa para abrir") }
         return nil
     }
 }
@@ -242,20 +251,20 @@ private struct SummaryTab: View {
         let layout = ControllerLayout.read(bottle: entry.root) ?? ControllerLayout()
         VStack(alignment: .leading, spacing: 18) {
             FactGrid(facts: [
-                Fact(label: "Jugar abre", value: playTarget),
-                Fact(label: "Gráficos", value: options.direct3D11 == .wined3d ? "wined3d (experimental)" : "DXMT",
-                     detail: "Direct3D 10 y 11 sobre Metal"),
-                Fact(label: "Game Mode", value: options.gameMode.isEmpty ? "No" : "Al jugar en pantalla completa",
+                Fact(label: tr("Jugar abre"), value: playTarget),
+                Fact(label: tr("Gráficos"), value: options.direct3D11 == .wined3d ? tr("wined3d (experimental)") : "DXMT",
+                     detail: tr("Direct3D 10 y 11 sobre Metal")),
+                Fact(label: "Game Mode", value: options.gameMode.isEmpty ? tr("No") : tr("Al jugar en pantalla completa"),
                      detail: options.gameMode.isEmpty ? nil : options.gameMode.joined(separator: ", ")),
                 controlFact(layout),
                 Fact(label: "Runtime", value: entry.record.runtimeVersion,
-                     detail: entry.runtime == nil ? "No está instalado" : nil),
-                Fact(label: "Modo diagnóstico", value: options.diagnostics ? "Encendido" : "Apagado",
-                     detail: options.diagnostics ? "Cada sesión deja un log" : nil),
+                     detail: entry.runtime == nil ? tr("No está instalado") : nil),
+                Fact(label: tr("Modo diagnóstico"), value: options.diagnostics ? tr("Encendido") : tr("Apagado"),
+                     detail: options.diagnostics ? tr("Cada sesión deja un log") : nil),
             ])
             if let notes = entry.profile?.notes, !notes.isEmpty {
-                Block(title: "Notas del perfil") {
-                    Text(notes).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+                Block(title: tr("Notas del perfil")) {
+                    Text(ReportText.profileNotes(notes)).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -265,12 +274,12 @@ private struct SummaryTab: View {
 
     private var playTarget: String {
         switch entry.game.customLaunch {
-        case .link?: return "Tu enlace guardado"
-        case .command?: return "Tu comando"
+        case .link?: return tr("Tu enlace guardado")
+        case .command?: return tr("Tu comando")
         case nil: break
         }
-        guard let primary = entry.game.primary else { return "Nada todavía" }
-        if case .web = primary.target { return "Su sitio web" }
+        guard let primary = entry.game.primary else { return tr("Nada todavía") }
+        if case .web = primary.target { return tr("Su sitio web") }
         return primary.name
     }
 
@@ -279,10 +288,10 @@ private struct SummaryTab: View {
     private func controlFact(_ layout: ControllerLayout) -> Fact {
         for mode in [InputMode.keyboard, .desktop] {
             if let program = layout.programs.keys.sorted().first(where: { layout.programs[$0]?.mode == mode }) {
-                return Fact(label: "Control", value: ControllerEditorView.modeName(mode), detail: program)
+                return Fact(label: tr("Control"), value: ControllerEditorView.modeName(mode), detail: program)
             }
         }
-        return Fact(label: "Control", value: ControllerEditorView.modeName(layout.otherPrograms))
+        return Fact(label: tr("Control"), value: ControllerEditorView.modeName(layout.otherPrograms))
     }
 }
 
@@ -293,14 +302,14 @@ private struct ControlsTab: View {
     var body: some View {
         let layout = ControllerLayout.read(bottle: entry.root) ?? ControllerLayout()
         VStack(alignment: .leading, spacing: 18) {
-            Block(title: "Por programa") {
+            Block(title: tr("Por programa")) {
                 VStack(spacing: 0) {
                     ForEach(layout.programs.keys.sorted(), id: \.self) { name in
                         let controls = layout.programs[name]
                         row(name, ControllerEditorView.modeName(controls?.mode ?? .native), layers(controls))
                         Divider()
                     }
-                    row("Otros programas", ControllerEditorView.modeName(layout.otherPrograms), nil)
+                    row(tr("Otros programas"), ControllerEditorView.modeName(layout.otherPrograms), nil)
                 }
                 .padding(.horizontal, 12)
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.card))
@@ -324,7 +333,7 @@ private struct ControlsTab: View {
     private func layers(_ controls: ProgramControls?) -> String? {
         guard controls?.mode == .keyboard, let set = controls?.effectiveActionSet else { return nil }
         let names = set.layers.keys.sorted()
-        return names.isEmpty ? "Sin capas" : "Capas: " + names.joined(separator: ", ")
+        return names.isEmpty ? tr("Sin capas") : tr("Capas: ") + names.joined(separator: ", ")
     }
 }
 
@@ -337,13 +346,13 @@ private struct CompatibilityTab: View {
         VStack(alignment: .leading, spacing: 18) {
             CompatibilityNotice(compatibility: entry.compatibility, installed: true)
             if entry.game.store != nil {
-                Block(title: "Perfil") {
+                Block(title: tr("Perfil")) {
                     if let profile = entry.profile {
                         let steamOpen = library.bottleGames(entry).contains { $0.game.store == nil && library.running.contains($0.id) }
                         FactGrid(facts: [
-                            Fact(label: "Perfil", value: profile.name, detail: ReportText.status(profile.status)),
-                            Fact(label: "Revisión", value: "\(profile.revision)",
-                                 detail: entry.profileIsStale ? (steamOpen ? "Se aplica al cerrar Steam" : "Pendiente") : "Aplicada"),
+                            Fact(label: tr("Perfil"), value: profile.name, detail: ReportText.status(profile.status)),
+                            Fact(label: tr("Revisión"), value: "\(profile.revision)",
+                                 detail: entry.profileIsStale ? (steamOpen ? tr("Se aplica al cerrar Steam") : tr("Pendiente")) : tr("Aplicada")),
                         ])
                         if entry.profileIsStale && !steamOpen {
                             Button("Aplicar ahora") { library.applyStoreProfiles() }
@@ -356,12 +365,12 @@ private struct CompatibilityTab: View {
                     }
                 }
             } else {
-            Block(title: "Perfil") {
+            Block(title: tr("Perfil")) {
                 if let profile = entry.profile {
                     FactGrid(facts: [
-                        Fact(label: "Perfil", value: profile.name, detail: ReportText.status(profile.status)),
-                        Fact(label: "Revisión", value: "\(profile.revision)",
-                             detail: entry.profileIsStale ? "Aplicada: \(entry.record.profileRevision ?? 0); hay una nueva" : "Aplicada"),
+                        Fact(label: tr("Perfil"), value: profile.name, detail: ReportText.status(profile.status)),
+                        Fact(label: tr("Revisión"), value: "\(profile.revision)",
+                             detail: entry.profileIsStale ? tr("Aplicada: \(entry.record.profileRevision ?? 0); hay una nueva") : tr("Aplicada")),
                     ])
                     HStack {
                         Button(entry.profileIsStale ? "Aplicar la revisión nueva" : "Volver a aplicar") { library.setProfile(entry, profile) }
@@ -378,7 +387,7 @@ private struct CompatibilityTab: View {
             }
             }
             if !entry.compatibility.anticheat.isEmpty {
-                Block(title: entry.game.store == nil ? "Anti-cheat encontrado en la botella" : "Anti-cheat encontrado en su carpeta") {
+                Block(title: entry.game.store == nil ? tr("Anti-cheat encontrado en la botella") : tr("Anti-cheat encontrado en su carpeta")) {
                     ForEach(Array(entry.compatibility.anticheat.enumerated()), id: \.offset) { _, finding in
                         Label(ReportText.anticheat(finding), systemImage: "shield.lefthalf.filled").font(.callout)
                     }
@@ -404,16 +413,16 @@ private struct AdvancedTab: View {
         VStack(alignment: .leading, spacing: 22) {
             PerformanceBlock(entry: entry, library: library)
             coverBlock
-            Block(title: "Archivos") {
+            Block(title: tr("Archivos")) {
                 HStack {
                     Button("Mostrar la carpeta del juego") { library.showStoreFolder(entry) }
                     Button("Reconstruir acceso directo") { library.rebuildBridge(entry) }
                 }
-                Text("El modo diagnóstico, Direct3D y lo demás de Wine se ajustan en la página de Steam: es su botella. "
-                     + "Está en \(library.locationTitle(entry.location)) y se mueve con Steam, desde su página.")
+                Text(tr("El modo diagnóstico, Direct3D y lo demás de Wine se ajustan en la página de Steam: es su botella. ")
+                     + tr("Está en \(library.locationTitle(entry.location)) y se mueve con Steam, desde su página."))
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            Block(title: "Quitar") {
+            Block(title: tr("Quitar")) {
                 HStack {
                     Button("Desinstalar en Steam…") { library.openStoreLink(store.uninstallLink, for: entry) }
                     Button("Quitar de la biblioteca…", role: .destructive, action: trash)
@@ -428,7 +437,7 @@ private struct AdvancedTab: View {
     private static func scale(_ dpi: Int) -> String { "\(dpi * 100 / 96) %" }
 
     private var coverBlock: some View {
-        Block(title: "Portada") {
+        Block(title: tr("Portada")) {
             HStack {
                 Button("Elegir imagen…") { library.chooseCover(entry) }
                 Button("Quitar portada") { library.removeCover(entry) }
@@ -441,7 +450,7 @@ private struct AdvancedTab: View {
 
     private var bottleBody: some View {
         VStack(alignment: .leading, spacing: 22) {
-            Block(title: "Ejecución") {
+            Block(title: tr("Ejecución")) {
                 Toggle("Modo diagnóstico: cada sesión deja un log de Wine", isOn: Binding(
                     get: { entry.record.options.diagnostics }, set: { library.setDiagnostics(entry, $0) }))
                 Picker("Direct3D 11", selection: Binding(
@@ -488,7 +497,7 @@ private struct AdvancedTab: View {
             PerformanceBlock(entry: entry, library: library)
             coverBlock
             LocationBlock(entry: entry, library: library)
-            Block(title: "Archivos") {
+            Block(title: tr("Archivos")) {
                 HStack {
                     Button("Abrir disco C:") { library.showDriveC(entry) }
                     Button("Abrir logs") { library.showLogs(entry) }
@@ -496,7 +505,7 @@ private struct AdvancedTab: View {
                     Button("Reconstruir app puente") { library.rebuildBridge(entry) }
                 }
             }
-            Block(title: "Quitar") {
+            Block(title: tr("Quitar")) {
                 HStack {
                     if entry.game.uninstall?.uninstallString != nil {
                         Button("Desinstalar juego…") { library.uninstall(entry) }
@@ -519,7 +528,7 @@ private struct PerformanceBlock: View {
     var body: some View {
         let isOpen = library.bottleGames(entry).contains { library.running.contains($0.id) }
         let programs = library.frameRatePrograms(entry)
-        Block(title: "Rendimiento") {
+        Block(title: tr("Rendimiento")) {
             if programs?.isEmpty != true {
                 Picker("Límite de FPS", selection: Binding(
                     get: { library.frameRateLimit(entry) }, set: { library.setFrameRateLimit(entry, $0) })) {
@@ -552,7 +561,7 @@ private struct LocationBlock: View {
     var body: some View {
         let others = library.bottleGames(entry).filter { $0.id != entry.id }
         let isOpen = library.bottleGames(entry).contains { library.running.contains($0.id) }
-        Block(title: "Ubicación") {
+        Block(title: tr("Ubicación")) {
             HStack(spacing: 8) {
                 Image(systemName: entry.location.path.hasPrefix("/Volumes/") ? "externaldrive" : "internaldrive")
                     .foregroundStyle(.secondary)
@@ -574,7 +583,7 @@ private struct LocationBlock: View {
                     }
                     if !targets.isEmpty { Divider() }
                     Button("Otra carpeta…") {
-                        destination = library.chooseLocation(message: "Elige a dónde mover \(entry.game.name) (un disco APFS o Mac OS Extended). Riftway crea ahí una carpeta Riftway.")
+                        destination = library.chooseLocation(message: tr("Elige a dónde mover \(entry.game.name) (un disco APFS o Mac OS Extended). Riftway crea ahí una carpeta Riftway."))
                     }
                 }
                 .fixedSize()
@@ -617,12 +626,12 @@ private struct StoreSummaryTab: View {
 
     var body: some View {
         FactGrid(facts: [
-            Fact(label: "Jugar abre", value: "Steam", detail: "Con su protección, la nube, el overlay y los logros"),
-            Fact(label: "Instalado en", value: URL(fileURLWithPath: store.installDir.replacingOccurrences(of: "\\", with: "/")).lastPathComponent,
+            Fact(label: tr("Jugar abre"), value: "Steam", detail: tr("Con su protección, la nube, el overlay y los logros")),
+            Fact(label: tr("Instalado en"), value: URL(fileURLWithPath: store.installDir.replacingOccurrences(of: "\\", with: "/")).lastPathComponent,
                  detail: store.installDir),
-            Fact(label: "Control", value: "Steam Input", detail: "La configuración de Steam para este juego"),
-            Fact(label: "ID de Steam", value: store.appID),
-            Fact(label: "Runtime", value: entry.record.runtimeVersion, detail: "El de la botella de Steam"),
+            Fact(label: tr("Control"), value: "Steam Input", detail: tr("La configuración de Steam para este juego")),
+            Fact(label: tr("ID de Steam"), value: store.appID),
+            Fact(label: "Runtime", value: entry.record.runtimeVersion, detail: tr("El de la botella de Steam")),
         ])
     }
 }
@@ -655,7 +664,7 @@ private struct StoreGamesBlock: View {
         // A VStack, not a Group: the task has to run while the list is empty.
         VStack(alignment: .leading, spacing: 0) {
             if !installed.isEmpty {
-                Block(title: "Juegos de \(launcher.game.name)") {
+                Block(title: tr("Juegos de \(launcher.game.name)")) {
                     VStack(spacing: 0) {
                         ForEach(installed) { game in
                             HStack(spacing: 12) {

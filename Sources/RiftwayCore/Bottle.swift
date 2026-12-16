@@ -122,12 +122,12 @@ public enum BridgeError: Error, Equatable, CustomStringConvertible {
 
     public var description: String {
         switch self {
-        case .invalidURL(let e): "Rejected URL: \(e)"
-        case .schemeNotRegistered(let s, let b): "No Windows program in bottle \(b) registers \(s):"
-        case .badWindowsPath(let p): "Not a drive path inside the prefix: \(p)"
-        case .executableNotFound(let p): "The registered program is missing: \(p)"
-        case .wineNotFound(let p): "Wine was not found at \(p)"
-        case .launchFailed(let m): "Could not start Wine: \(m)"
+        case .invalidURL(let e): tr("Rejected URL: \(e)")
+        case .schemeNotRegistered(let s, let b): tr("No Windows program in bottle \(b) registers \(s):")
+        case .badWindowsPath(let p): tr("Not a drive path inside the prefix: \(p)")
+        case .executableNotFound(let p): tr("The registered program is missing: \(p)")
+        case .wineNotFound(let p): tr("Wine was not found at \(p)")
+        case .launchFailed(let m): tr("Could not start Wine: \(m)")
         }
     }
 }

@@ -43,7 +43,7 @@ final class PlayingMenu: NSObject, NSMenuDelegate {
         }
         if item == nil {
             let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-            let image = NSImage(systemSymbolName: "gamecontroller.fill", accessibilityDescription: "Riftway: jugando")
+            let image = NSImage(systemSymbolName: "gamecontroller.fill", accessibilityDescription: tr("Riftway: jugando"))
             image?.isTemplate = true
             item.button?.image = image
             let menu = NSMenu()
@@ -51,7 +51,7 @@ final class PlayingMenu: NSObject, NSMenuDelegate {
             item.menu = menu
             self.item = item
         }
-        item?.button?.toolTip = "Jugando: " + open.map(\.game.name).joined(separator: ", ")
+        item?.button?.toolTip = tr("Jugando: ") + open.map(\.game.name).joined(separator: ", ")
     }
 
     /// Built when it opens, so session times are current.
@@ -60,10 +60,10 @@ final class PlayingMenu: NSObject, NSMenuDelegate {
         for entry in library.entries where library.running.contains(entry.id) {
             menu.addItem(.sectionHeader(title: entry.game.name))
             let since = library.runningSince[entry.id] ?? Date()
-            let time = NSMenuItem(title: "Jugando · \(SessionClock.elapsed(since: since, now: Date()))", action: nil, keyEquivalent: "")
+            let time = NSMenuItem(title: tr("Jugando · \(SessionClock.elapsed(since: since, now: Date()))"), action: nil, keyEquivalent: "")
             time.isEnabled = false
             menu.addItem(time)
-            let stop = NSMenuItem(title: "Detener", action: #selector(stop(_:)), keyEquivalent: "")
+            let stop = NSMenuItem(title: tr("Detener"), action: #selector(stop(_:)), keyEquivalent: "")
             stop.target = self
             stop.representedObject = entry.id
             stop.image = NSImage(systemSymbolName: "stop.fill", accessibilityDescription: nil)
@@ -77,7 +77,7 @@ final class PlayingMenu: NSObject, NSMenuDelegate {
             controller.isEnabled = false
             menu.addItem(controller)
         }
-        let open = NSMenuItem(title: "Abrir Riftway", action: #selector(openRiftway(_:)), keyEquivalent: "")
+        let open = NSMenuItem(title: tr("Abrir Riftway"), action: #selector(openRiftway(_:)), keyEquivalent: "")
         open.target = self
         menu.addItem(open)
     }

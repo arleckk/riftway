@@ -121,7 +121,7 @@ struct CoverGrid: View {
         let isOpen = library.running.contains(entry.id)
         if let profile = entry.profile {
             Menu("Perfil: \(profile.name)") {
-                Text(ReportText.status(profile.status) + " · revisión \(profile.revision)")
+                Text(ReportText.status(profile.status) + tr(" · revisión \(profile.revision)"))
                 Button(entry.profileIsStale ? "Aplicar la revisión nueva" : "Volver a aplicar") { library.setProfile(entry, profile) }
                     .disabled(isOpen)
                 Button("Quitar perfil") { library.setProfile(entry, nil) }.disabled(isOpen)
@@ -219,7 +219,7 @@ private struct CoverTile: View {
 
     private var statusText: String {
         let compatibility = entry.compatibility
-        if compatibility.status == .untested && !compatibility.anticheat.isEmpty { return "Sin probar · anti-cheat" }
+        if compatibility.status == .untested && !compatibility.anticheat.isEmpty { return tr("Sin probar · anti-cheat") }
         return ReportText.status(compatibility.status)
     }
 

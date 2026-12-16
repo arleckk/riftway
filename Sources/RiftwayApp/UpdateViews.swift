@@ -35,10 +35,10 @@ struct UpdateView: View {
         if let app = updates.newApp {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Riftway \(app.version) está disponible (tienes \(Riftway.version)).").font(.callout.weight(.medium))
-                if let notes = app.notes { Text(notes).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+                if let notes = app.notes(for: Bundle.main.preferredLocalizations.first) { Text(notes).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
                 Text("Se verifica la firma de la descarga, Riftway se cierra, se reemplaza y vuelve a abrir. Tus juegos siguen igual.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Button("Instalar y reabrir") { updates.installApp(app) }.buttonStyle(.borderedProminent)
+                Button(updates.ready?.version == app.version ? "Reabrir ahora" : "Instalar y reabrir") { updates.installApp(app) }.buttonStyle(.borderedProminent)
             }
         }
         if !updates.newRuntimes.isEmpty {
@@ -60,17 +60,21 @@ struct UpdateView: View {
 struct UpdateSettings: View {
     @Bindable var updates: UpdateModel
     @State private var automatic = true
+    @State private var installs = true
 
     var body: some View {
         Section("Actualizaciones") {
             if let feed = updates.feedURL {
                 Toggle("Buscar actualizaciones automáticamente", isOn: $automatic)
                     .onChange(of: automatic) { updates.automatic = automatic }
+                Toggle("Descargar las versiones nuevas e instalarlas al salir", isOn: $installs)
+                    .onChange(of: installs) { updates.installsAutomatically = installs }
+                    .disabled(!automatic)
                 LabeledContent("Fuente") { Text(feed.host ?? feed.absoluteString).foregroundStyle(.secondary) }
                 LabeledContent("Última búsqueda") {
-                    Text(updates.lastCheck.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "Nunca").foregroundStyle(.secondary)
+                    Text(updates.lastCheck.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? tr("Nunca")).foregroundStyle(.secondary)
                 }
-                Text("Es la única conexión que Riftway hace por su cuenta: descarga el feed firmado de versiones y perfiles de juegos, como mucho una vez al día. No envía datos tuyos.")
+                Text("Es la única conexión que Riftway hace por su cuenta: descarga de GitHub el feed firmado de versiones y perfiles de juegos, como mucho una vez al día, y la versión nueva de Riftway cuando hay. No envía datos tuyos.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Button("Buscar ahora") { updates.check(manual: true) }
             } else {
@@ -78,7 +82,10 @@ struct UpdateSettings: View {
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
-        .onAppear { automatic = updates.automatic }
+        .onAppear {
+            automatic = updates.automatic
+            installs = updates.installsAutomatically
+        }
     }
 }
 
@@ -133,13 +140,13 @@ enum SystemRequirements {
 
     /// The About panel's credits (R10): Riftway's license and the runtime's components.
     @MainActor static func credits(runtime: WineRuntime?) -> NSAttributedString {
-        var text = "Riftway se distribuye bajo la licencia Apache 2.0.\n\n"
+        var text = tr("Riftway se distribuye bajo la licencia Apache 2.0.\n\n")
         if let runtime {
             let licenses = URL(fileURLWithPath: runtime.root).appendingPathComponent("licenses")
             let names = ((try? FileManager.default.contentsOfDirectory(atPath: licenses.path)) ?? []).filter { !$0.hasPrefix(".") }.sorted()
             if !names.isEmpty {
-                text += "El runtime de Windows incluye componentes de terceros con sus propias licencias: " + names.joined(separator: ", ")
-                    + ". Sus textos están en " + licenses.path + ", y el código fuente y los parches de cada runtime se publican junto con su versión.\n"
+                text += tr("El runtime de Windows incluye componentes de terceros con sus propias licencias: ") + names.joined(separator: ", ")
+                    + tr(". Sus textos están en ") + licenses.path + tr(", y el código fuente y los parches de cada runtime se publican junto con su versión.\n")
             }
         }
         return NSAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.labelColor])

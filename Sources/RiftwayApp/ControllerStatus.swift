@@ -22,9 +22,9 @@ final class ControllerStatus {
         /// "Batería 85 %", "Cargando 40 %", "Cargando", or nil.
         var batteryText: String? {
             switch (battery, charging) {
-            case (let level?, true): "Cargando \(Int((level * 100).rounded())) %"
-            case (nil, true): "Cargando"
-            case (let level?, false): "Batería \(Int((level * 100).rounded())) %"
+            case (let level?, true): tr("Cargando \(Int((level * 100).rounded())) %")
+            case (nil, true): tr("Cargando")
+            case (let level?, false): tr("Batería \(Int((level * 100).rounded())) %")
             case (nil, false): nil
             }
         }
@@ -56,7 +56,7 @@ final class ControllerStatus {
         watchBatteries(of: controllers)
         let now = controllers.map { controller in
             Pad(id: ObjectIdentifier(controller),
-                name: controller.productCategory.isEmpty ? (controller.vendorName ?? "Control") : controller.productCategory,
+                name: controller.productCategory.isEmpty ? (controller.vendorName ?? tr("Control")) : controller.productCategory,
                 battery: Self.level(controller.battery),
                 charging: controller.battery?.batteryState == .charging,
                 family: ControllerFamily(productCategory: controller.productCategory))

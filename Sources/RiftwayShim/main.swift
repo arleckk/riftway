@@ -64,8 +64,8 @@ final class ShimDelegate: NSObject, NSApplicationDelegate {
         guard BottleLocations.isAvailable(bottleRoot), FileManager.default.fileExists(atPath: config.bottle.prefix) else {
             let drive = BottleLocations.driveName(bottleRoot)
             log.write("shim: the bottle is not there (\(drive) disconnected?)")
-            alert("Conecta \(drive) y vuelve a abrir \(config.displayName): su botella está ahí.",
-                  title: "\(config.displayName) está en \(drive)")
+            alert(ShimBundle.driveMissingMessage(config.displayName, drive: drive),
+                  title: ShimBundle.driveMissingTitle(config.displayName, drive: drive))
             quitSoon()
             return false
         }
@@ -100,7 +100,7 @@ final class ShimDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.accessory)
         NSApp.activate()
         let alert = NSAlert()
-        alert.messageText = title ?? "\(config?.displayName ?? "Riftway") could not open the link"
+        alert.messageText = title ?? ShimBundle.cannotOpenTitle(config?.displayName ?? "Riftway")
         alert.informativeText = message
         alert.runModal()
     }

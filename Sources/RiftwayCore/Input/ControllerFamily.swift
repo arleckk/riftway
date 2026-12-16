@@ -28,10 +28,10 @@ public enum ControllerFamily: String, Codable, CaseIterable, Sendable {
         switch self {
         case .playStation4: "DualShock 4"
         case .playStation5: "DualSense"
-        case .xbox: "Control de Xbox"
+        case .xbox: tr("Xbox Controller")
         case .switchPro: "Nintendo Switch Pro"
         case .joyCon: "Joy-Con"
-        case .generic: "Control genérico"
+        case .generic: tr("Generic controller")
         }
     }
 
@@ -48,28 +48,28 @@ public enum ControllerFamily: String, Codable, CaseIterable, Sendable {
         case .b: return ps ? "○" : nintendo ? "A" : "B"
         case .x: return ps ? "□" : nintendo ? "Y" : "X"
         case .y: return ps ? "△" : nintendo ? "X" : "Y"
-        case .dpadUp: return "Cruceta ↑"
-        case .dpadDown: return "Cruceta ↓"
-        case .dpadLeft: return "Cruceta ←"
-        case .dpadRight: return "Cruceta →"
+        case .dpadUp: return tr("D-pad ↑")
+        case .dpadDown: return tr("D-pad ↓")
+        case .dpadLeft: return tr("D-pad ←")
+        case .dpadRight: return tr("D-pad →")
         case .l1: return ps ? "L1" : nintendo ? "L" : "LB"
         case .r1: return ps ? "R1" : nintendo ? "R" : "RB"
         case .l2: return ps ? "L2" : nintendo ? "ZL" : "LT"
         case .r2: return ps ? "R2" : nintendo ? "ZR" : "RT"
-        case .l3: return ps ? "L3" : "Clic stick izq."
-        case .r3: return ps ? "R3" : "Clic stick der."
-        case .start: return self == .playStation4 ? "Options" : self == .playStation5 ? "Options" : nintendo ? "+" : "Menú"
-        case .select: return self == .playStation4 ? "Share" : self == .playStation5 ? "Create" : nintendo ? "−" : "Vista"
-        case .leftStickUp: return "Stick izq. ↑"
-        case .leftStickDown: return "Stick izq. ↓"
-        case .leftStickLeft: return "Stick izq. ←"
-        case .leftStickRight: return "Stick izq. →"
-        case .rightStickUp: return "Stick der. ↑"
-        case .rightStickDown: return "Stick der. ↓"
-        case .rightStickLeft: return "Stick der. ←"
-        case .rightStickRight: return "Stick der. →"
-        case .touchpadLeft: return "Touchpad izq."
-        case .touchpadRight: return "Touchpad der."
+        case .l3: return ps ? "L3" : tr("Left stick click")
+        case .r3: return ps ? "R3" : tr("Right stick click")
+        case .start: return self == .playStation4 ? "Options" : self == .playStation5 ? "Options" : nintendo ? "+" : tr("Menu")
+        case .select: return self == .playStation4 ? "Share" : self == .playStation5 ? "Create" : nintendo ? "−" : tr("View")
+        case .leftStickUp: return tr("Left stick ↑")
+        case .leftStickDown: return tr("Left stick ↓")
+        case .leftStickLeft: return tr("Left stick ←")
+        case .leftStickRight: return tr("Left stick →")
+        case .rightStickUp: return tr("Right stick ↑")
+        case .rightStickDown: return tr("Right stick ↓")
+        case .rightStickLeft: return tr("Right stick ←")
+        case .rightStickRight: return tr("Right stick →")
+        case .touchpadLeft: return tr("Left touchpad")
+        case .touchpadRight: return tr("Right touchpad")
         }
     }
 
@@ -90,11 +90,11 @@ extension KeyCodes {
     /// How a key name reads in the app.
     public static func displayName(_ name: String) -> String {
         switch name.uppercased() {
-        case "SPACE": "Espacio"
+        case "SPACE": tr("Space")
         case "ESCAPE": "Esc"
         case "RETURN": "Enter"
         case "TAB": "Tab"
-        case "BACKSPACE": "Borrar"
+        case "BACKSPACE": tr("Delete")
         case "BACK_TICK": "`"
         case "DASH": "-"
         case "EQUALS": "="
@@ -106,19 +106,19 @@ extension KeyCodes {
         case "COMMA": ","
         case "PERIOD": "."
         case "FORWARD_SLASH": "/"
-        case "LEFT_SHIFT": "Shift izq."
-        case "RIGHT_SHIFT": "Shift der."
-        case "LEFT_CONTROL": "Ctrl izq."
-        case "RIGHT_CONTROL": "Ctrl der."
-        case "LEFT_ALT": "Alt izq."
-        case "RIGHT_ALT": "Alt der."
+        case "LEFT_SHIFT": tr("Left Shift")
+        case "RIGHT_SHIFT": tr("Right Shift")
+        case "LEFT_CONTROL": tr("Left Ctrl")
+        case "RIGHT_CONTROL": tr("Right Ctrl")
+        case "LEFT_ALT": tr("Left Alt")
+        case "RIGHT_ALT": tr("Right Alt")
         case "UP_ARROW": "↑"
         case "DOWN_ARROW": "↓"
         case "LEFT_ARROW": "←"
         case "RIGHT_ARROW": "→"
-        case "PAGE_UP": "Re Pág"
-        case "PAGE_DOWN": "Av Pág"
-        case "CAPSLOCK": "Bloq Mayús"
+        case "PAGE_UP": tr("Page Up")
+        case "PAGE_DOWN": tr("Page Down")
+        case "CAPSLOCK": tr("Caps Lock")
         case let other where other.hasPrefix("KEYPAD_"): "Num " + displayName(String(other.dropFirst(7)))
         case let other: other.replacingOccurrences(of: "_", with: " ").capitalized
         }

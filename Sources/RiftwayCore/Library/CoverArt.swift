@@ -12,7 +12,7 @@ public enum CoverArt {
     public static let maxPixelSize = 1200
 
     public struct Unreadable: Error, CustomStringConvertible {
-        public var description: String { "No es una imagen que Riftway pueda leer." }
+        public var description: String { tr("This is not an image Riftway can read") }
     }
 
     public static func url(in bottle: URL) -> URL {

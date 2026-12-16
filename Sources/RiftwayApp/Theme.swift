@@ -95,7 +95,7 @@ extension NSImage {
 /// Where an installation is: analyze, bottle, installer, done. The step in
 /// progress is pink, finished ones violet, a failed one red.
 struct InstallSteps: View {
-    static let names = ["Analizar", "Botella", "Instalador", "Listo"]
+    static let names = [tr("Analizar"), tr("Botella"), tr("Instalador"), tr("Listo")]
     /// The step in progress (0–3).
     let current: Int
     var done = false
@@ -125,7 +125,7 @@ struct InstallSteps: View {
         .animation(.snappy, value: done)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(done ? "Instalación terminada"
-                            : "Paso \(current + 1) de \(Self.names.count): \(Self.names[current])\(failed ? ", falló" : "")")
+                            : "Paso \(current + 1) de \(Self.names.count): \(Self.names[current])\(failed ? tr(", falló") : "")")
     }
 
     private func color(_ index: Int) -> Color {

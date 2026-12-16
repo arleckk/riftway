@@ -1,0 +1,109 @@
+/* RiftwayCore in Spanish. The keys are the English text in Sources/RiftwayCore;
+   `scripts/strings.py check` finds what is missing or left over. The app's
+   bridge apps carry a copy of this table. */
+
+/* Opening games */
+"Rejected URL: %@" = "Enlace rechazado: %@";
+"No Windows program in bottle %@ registers %@:" = "Ningún programa de Windows de la botella %@ registra %@:";
+"Not a drive path inside the prefix: %@" = "No es una ruta de disco dentro de la botella: %@";
+"The registered program is missing: %@" = "Falta el programa registrado: %@";
+"Wine was not found at %@" = "No se encontró Wine en %@";
+"Could not start Wine: %@" = "No se pudo iniciar Wine: %@";
+"the URL has no valid scheme" = "el enlace no tiene un esquema válido";
+"the URL is too long (%lld characters)" = "el enlace es demasiado largo (%lld caracteres)";
+"the URL contains a control character or a double quote" = "el enlace contiene un carácter de control o comillas dobles";
+"the scheme %@: is not handled here" = "el esquema %@: no se maneja aquí";
+"%@ could not open the link" = "%@ no pudo abrir el enlace";
+"%@ is on %@" = "%@ está en %@";
+"Connect %@ and open %@ again: its bottle is there." = "Conecta %@ y vuelve a abrir %@: su botella está ahí.";
+"The runtime %@ this game uses is not installed" = "No está instalado el runtime %@ que usa este juego";
+"This game has no program to start" = "Este juego no tiene un programa para abrir";
+"Not a web address: %@" = "No es una dirección web: %@";
+"%@ looks for other devices on your local network." = "%@ busca otros dispositivos en tu red local.";
+"%@ uses the microphone for voice chat." = "%@ usa el micrófono para el chat de voz.";
+
+/* Bottles, installing and runtimes */
+"timed out: %@" = "se agotó el tiempo: %@";
+"No runtime at %@ (bin/wine missing)" = "No hay un runtime en %@ (falta bin/wine)";
+"A bottle already exists at %@" = "Ya hay una botella en %@";
+"%@ failed with status %d (see the bottle's logs/)" = "%@ falló con el estado %d (revisa logs/ en la botella)";
+"wineboot finished without creating system.reg" = "wineboot terminó sin crear system.reg";
+"This runtime has no Zink (OpenGL on Vulkan): update the runtime or choose Apple's OpenGL" = "Este runtime no trae Zink (OpenGL sobre Vulkan): actualiza el runtime o elige el OpenGL de Apple";
+"This file is not a Windows installer or program Riftway can run" = "Este archivo no es un instalador o programa de Windows que Riftway pueda abrir";
+"The installation was stopped" = "Se detuvo la instalación";
+"%@ is not connected; connect it or choose where new games go (riftway locations default)" = "%@ no está conectado; conéctalo o elige en Ajustes dónde van los juegos nuevos";
+"%@ is not a Riftway runtime (bin/wine and runtime.json are needed)" = "%@ no es un runtime de Riftway (hacen falta bin/wine y runtime.json)";
+"Runtime %@ is already installed" = "El runtime %@ ya está instalado";
+"The runtime's loader is not a 64-bit Mach-O file" = "El cargador del runtime no es un archivo Mach-O de 64 bits";
+"The runtime's loader has no embedded Info.plist" = "El cargador del runtime no trae un Info.plist";
+"The runtime's loader has no LC_UUID" = "El cargador del runtime no tiene LC_UUID";
+"codesign failed: %@" = "codesign falló: %@";
+"%@ failed (%d): %@" = "%@ falló (%d): %@";
+"This is not an image Riftway can read" = "No es una imagen que Riftway pueda leer";
+
+/* Launcher downloads */
+"The server answered %lld" = "El servidor respondió %lld";
+"The download ended at %@, which is not the publisher's" = "La descarga terminó en %@, que no es del fabricante";
+"The download is not a Windows installer" = "Lo descargado no es un instalador de Windows";
+"The installer is not signed" = "El instalador no está firmado";
+"The installer's signature is not valid: the file changed after it was signed" = "La firma del instalador no es válida: el archivo cambió después de firmarse";
+"The installer is signed by %@, not by %@" = "El instalador está firmado por %@, no por %@";
+
+/* Updates */
+"Riftway only downloads over HTTPS (or from this Mac while developing): %@" = "Riftway solo descarga por HTTPS (o de esta Mac durante el desarrollo): %@";
+"Download failed (%lld): %@" = "Falló la descarga (%lld): %@";
+"The download has %lld bytes; the feed says %lld" = "La descarga tiene %lld bytes; el feed dice %lld";
+"The download's SHA-256 is %@; the feed says %@" = "El SHA-256 de la descarga es %@; el feed dice %@";
+"The runtime archive is not a Riftway runtime: %@" = "Lo descargado no es un runtime de Riftway: %@";
+"The downloaded app is not this Riftway: %@" = "La app descargada no es este Riftway: %@";
+"The downloaded app's code signature is not valid: %@" = "La firma de código de la app descargada no es válida: %@";
+"The downloaded app is signed by %@, not %@ like this one" = "La app descargada está firmada por %@, no por %@ como esta";
+"Version %@ is not newer than this one" = "La versión %@ no es más nueva que esta";
+"Could not swap the app bundle (errno %d)" = "No se pudo reemplazar la app (errno %d)";
+"It needs macOS %@ or later" = "Necesita macOS %@ o posterior";
+"the release feed's signature is not from Riftway's release key" = "la firma del feed de versiones no es de la llave de Riftway";
+"the release feed is malformed: %@" = "el feed de versiones está mal formado: %@";
+"the release feed uses schema %lld; update Riftway by hand" = "el feed de versiones usa el esquema %lld; actualiza Riftway a mano";
+"the release feed is older than one already seen (%@)" = "el feed de versiones es más viejo que uno ya visto (%@)";
+"not a SHA-256: %@" = "no es un SHA-256: %@";
+
+/* Controllers */
+"Xbox Controller" = "Control de Xbox";
+"Generic controller" = "Control genérico";
+"D-pad ↑" = "Cruceta ↑";
+"D-pad ↓" = "Cruceta ↓";
+"D-pad ←" = "Cruceta ←";
+"D-pad →" = "Cruceta →";
+"Left stick click" = "Clic stick izq.";
+"Right stick click" = "Clic stick der.";
+"Menu" = "Menú";
+"View" = "Vista";
+"Left stick ↑" = "Stick izq. ↑";
+"Left stick ↓" = "Stick izq. ↓";
+"Left stick ←" = "Stick izq. ←";
+"Left stick →" = "Stick izq. →";
+"Right stick ↑" = "Stick der. ↑";
+"Right stick ↓" = "Stick der. ↓";
+"Right stick ←" = "Stick der. ←";
+"Right stick →" = "Stick der. →";
+"Left touchpad" = "Touchpad izq.";
+"Right touchpad" = "Touchpad der.";
+"Space" = "Espacio";
+"Delete" = "Borrar";
+"Left Shift" = "Shift izq.";
+"Right Shift" = "Shift der.";
+"Left Ctrl" = "Ctrl izq.";
+"Right Ctrl" = "Ctrl der.";
+"Left Alt" = "Alt izq.";
+"Right Alt" = "Alt der.";
+"Page Up" = "Re Pág";
+"Page Down" = "Av Pág";
+"Caps Lock" = "Bloq Mayús";
+"A layer needs a name" = "Una capa necesita un nombre";
+"There is already a layer %@" = "Ya hay una capa %@";
+"There is no layer %@" = "No hay una capa %@";
+"not a Riftway controller file" = "no es un archivo de control de Riftway";
+"controller file schema %lld is newer than this Riftway" = "el esquema %lld del archivo de control es más nuevo que este Riftway";
+"not a Steam Input controller configuration (controller_mappings)" = "no es una configuración de control de Steam Input (controller_mappings)";
+"unexpected %@ at character %lld" = "%@ inesperado en el carácter %lld";
+"unterminated text from character %lld" = "texto sin cerrar desde el carácter %lld";

@@ -47,13 +47,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window.center()
         }
         window.isReleasedWhenClosed = false
+        _ = AppLanguage.atLaunch
         window.makeKeyAndOrderFront(nil)
         self.window = window
         launched = true
         model.start()
         if !early.isEmpty { model.open(early); early = [] }
         library.rebuildBridgesAfterUpdate()
-        updates.checkIfDue()
+        updates.start()
         controllers.start()
         let menu = PlayingMenu(library: library, controllers: controllers) { [weak self] in self?.showMain() }
         menu.start()
@@ -68,6 +69,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         pad.openCouchMode = { couch.open() }
         pad.start()
     }
+
+    /// A version downloaded in the background goes in when the player quits.
+    func applicationWillTerminate(_ notification: Notification) { updates.installOnQuit() }
 
     func application(_ application: NSApplication, open urls: [URL]) {
         if launched { model.open(urls); showMain() } else { early.append(contentsOf: urls) }
@@ -104,7 +108,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if settingsWindow == nil {
             let controller = NSHostingController(rootView: SettingsView(updates: updates, library: library))
             let window = NSWindow(contentViewController: controller)
-            window.title = "Ajustes"
+            window.title = tr("Ajustes")
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
             window.center()
@@ -133,28 +137,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let main = NSMenu()
         let appItem = NSMenuItem()
         let app = NSMenu()
-        app.addItem(withTitle: "Acerca de Riftway", action: #selector(showAbout(_:)), keyEquivalent: "")
-        app.addItem(withTitle: "Buscar actualizaciones…", action: #selector(checkForUpdates(_:)), keyEquivalent: "")
+        app.addItem(withTitle: tr("Acerca de Riftway"), action: #selector(showAbout(_:)), keyEquivalent: "")
+        app.addItem(withTitle: tr("Buscar actualizaciones…"), action: #selector(checkForUpdates(_:)), keyEquivalent: "")
         app.addItem(.separator())
-        app.addItem(withTitle: "Ajustes…", action: #selector(showSettings(_:)), keyEquivalent: ",")
+        app.addItem(withTitle: tr("Ajustes…"), action: #selector(showSettings(_:)), keyEquivalent: ",")
         app.addItem(.separator())
-        app.addItem(withTitle: "Ocultar Riftway", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
-        app.addItem(withTitle: "Salir de Riftway", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        app.addItem(withTitle: tr("Ocultar Riftway"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        app.addItem(withTitle: tr("Salir de Riftway"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = app
         main.addItem(appItem)
 
         let fileItem = NSMenuItem()
-        let file = NSMenu(title: "Archivo")
-        file.addItem(withTitle: "Abrir instalador…", action: #selector(openDocument(_:)), keyEquivalent: "o")
-        file.addItem(withTitle: "Instalar un launcher…", action: #selector(showLaunchers(_:)), keyEquivalent: "")
-        file.addItem(withTitle: "Instalar runtime…", action: #selector(chooseRuntime(_:)), keyEquivalent: "")
-        file.addItem(withTitle: "Cerrar ventana", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        let file = NSMenu(title: tr("Archivo"))
+        file.addItem(withTitle: tr("Abrir instalador…"), action: #selector(openDocument(_:)), keyEquivalent: "o")
+        file.addItem(withTitle: tr("Instalar un launcher…"), action: #selector(showLaunchers(_:)), keyEquivalent: "")
+        file.addItem(withTitle: tr("Instalar runtime…"), action: #selector(chooseRuntime(_:)), keyEquivalent: "")
+        file.addItem(withTitle: tr("Cerrar ventana"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         fileItem.submenu = file
         main.addItem(fileItem)
 
         let windowItem = NSMenuItem()
-        let windows = NSMenu(title: "Ventana")
-        windows.addItem(withTitle: "Minimizar", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        let windows = NSMenu(title: tr("Ventana"))
+        windows.addItem(withTitle: tr("Minimizar"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
         windows.addItem(withTitle: "Riftway", action: #selector(showMain), keyEquivalent: "0")
         windowItem.submenu = windows
         main.addItem(windowItem)

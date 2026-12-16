@@ -14,7 +14,7 @@ public enum SteamInputImport {
 
     public enum Failure: Error, Equatable, CustomStringConvertible {
         case notAControllerConfig
-        public var description: String { "not a Steam Input controller configuration (controller_mappings)" }
+        public var description: String { tr("not a Steam Input controller configuration (controller_mappings)") }
     }
 
     /// Controls of each Steam "source", by Steam input name.

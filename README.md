@@ -48,6 +48,9 @@ medias o nada.
 - **Juegos de Steam** en la biblioteca, cada uno con su acceso directo.
 - **Controles**: el control llega al juego como uno de Xbox, o se traduce a teclado y mouse
   por programa (editor en la app, importa configuraciones de Steam Input).
+- **En español e inglés**: sigue el idioma de macOS, o el que elijas en Ajustes.
+- **Se actualiza sola** desde los releases de GitHub: descarga la versión nueva, verifica su
+  firma y la instala al salir (se puede apagar en Ajustes).
 - **Por juego**: perfil, Direct3D 11 por DXMT o wined3d, límite de FPS, HUD de Metal,
   tamaño de la interfaz, modo diagnóstico, y elegir o cambiar el disco donde vive.
 
@@ -58,7 +61,6 @@ medias o nada.
   Los juegos en línea con anti-cheat pueden violar sus términos: pruébalos solo con cuentas
   desechables.
 - Direct3D 12, MetalFX y DLSS no están soportados.
-- No hay descargas, actualizaciones automáticas publicadas ni beta todavía.
 
 ## Compilar
 
@@ -75,6 +77,10 @@ La app necesita un runtime de Wine. Todavía no se publica uno: se compila con l
 [`runtime/`](runtime) siguiendo [docs/RUNTIME-BUILD.md](docs/RUNTIME-BUILD.md) (Wine, DXMT y
 sus dependencias, desde fuentes fijadas) y se instala desde la app (Archivo › Instalar
 runtime…) o con `riftway runtime-install <carpeta>`.
+
+Los textos están en el código (español en la app, inglés en `RiftwayCore`) y sus traducciones
+en [`app/Localization/`](app/Localization). Al cambiar uno, `scripts/strings.py check` dice
+qué falta traducir.
 
 Casi todo también se puede hacer desde la terminal: `swift run riftway help`.
 

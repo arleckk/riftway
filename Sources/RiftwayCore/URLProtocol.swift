@@ -78,10 +78,10 @@ public enum IncomingURLError: Error, Equatable, CustomStringConvertible {
 
     public var description: String {
         switch self {
-        case .malformed: "the URL has no valid scheme"
-        case .tooLong(let n): "the URL is too long (\(n) characters)"
-        case .forbiddenCharacter: "the URL contains a control character or a double quote"
-        case .schemeNotHandled(let s): "the scheme \(s): is not handled here"
+        case .malformed: tr("the URL has no valid scheme")
+        case .tooLong(let n): tr("the URL is too long (\(n) characters)")
+        case .forbiddenCharacter: tr("the URL contains a control character or a double quote")
+        case .schemeNotHandled(let s): tr("the scheme \(s): is not handled here")
         }
     }
 }

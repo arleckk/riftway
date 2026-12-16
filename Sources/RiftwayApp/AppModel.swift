@@ -99,7 +99,7 @@ final class AppModel {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = FileAssociation.types
         panel.allowsMultipleSelection = true
-        panel.message = "Elige un instalador o programa de Windows"
+        panel.message = tr("Elige un instalador o programa de Windows")
         if panel.runModal() == .OK { open(panel.urls) }
     }
 

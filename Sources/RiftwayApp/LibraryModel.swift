@@ -281,7 +281,7 @@ final class LibraryModel {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
-        panel.prompt = "Elegir"
+        panel.prompt = tr("Elegir")
         panel.message = message
         guard panel.runModal() == .OK, let folder = panel.url else { return nil }
         let root = BottleLocations.root(forChosen: folder)
@@ -294,7 +294,7 @@ final class LibraryModel {
 
     /// "Esta Mac" for the home's `Bottles`, else the disk and folder.
     func locationTitle(_ root: URL) -> String {
-        root.standardizedFileURL == library.home.bottles.standardizedFileURL ? "Esta Mac" : BottleLocations.title(root)
+        root.standardizedFileURL == library.home.bottles.standardizedFileURL ? tr("Esta Mac") : BottleLocations.title(root)
     }
 
     /// Where a new game goes, and whether its disk is disconnected.
@@ -362,7 +362,7 @@ final class LibraryModel {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
-        panel.message = "Elige la carpeta de un runtime de Riftway (por ejemplo work/runtime/artifacts/rw-0.1.2-spike)"
+        panel.message = tr("Elige la carpeta de un runtime de Riftway (por ejemplo work/runtime/artifacts/rw-0.1.2-spike)")
         guard panel.runModal() == .OK, let folder = panel.url else { return }
         let home = library.home
         Task {
@@ -379,11 +379,11 @@ final class LibraryModel {
 
     func install(_ report: InstallerReport, profile: GameProfile?) {
         guard let runtime = runtimes.first else {
-            problem = "Primero instala un runtime (menú Archivo › Instalar runtime…)."
+            problem = tr("Primero instala un runtime (menú Archivo › Instalar runtime…).")
             return
         }
         guard !library.home.installFolderIsMissing else {
-            problem = "\(installLocation.title) no está conectado. Conéctalo, o cambia dónde se instalan los juegos en Ajustes."
+            problem = tr("\(installLocation.title) no está conectado. Conéctalo, o cambia dónde se instalan los juegos en Ajustes.")
             return
         }
         let job = InstallJob(installation: Installation(report: report, runtime: runtime, library: library, profile: profile))
@@ -400,7 +400,7 @@ final class LibraryModel {
                 job.schemes = Set(result.protocols.map(\.scheme))
                 job.phase = .result
             } catch Installation.Failure.stopped {
-                job.phase = .failed("Detuviste la instalación.")
+                job.phase = .failed(tr("Detuviste la instalación."))
             } catch {
                 job.phase = .failed("\(error)")
             }
@@ -442,7 +442,7 @@ final class LibraryModel {
                     }
                 }
             } catch {
-                problem = "El juego se agregó, pero su app puente falló: \(error)"
+                problem = tr("El juego se agregó, pero su app puente falló: \(String(describing: error))")
             }
             reload()
         }
@@ -529,8 +529,8 @@ final class LibraryModel {
     func chooseCover(_ entry: LibraryEntry) {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.image]
-        panel.message = "Elige una imagen para la portada de \(entry.game.name). Se ve mejor vertical (2:3)."
-        panel.prompt = "Usar como portada"
+        panel.message = tr("Elige una imagen para la portada de \(entry.game.name). Se ve mejor vertical (2:3).")
+        panel.prompt = tr("Usar como portada")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             setCover(entry, image: try Data(contentsOf: url))
@@ -570,7 +570,7 @@ final class LibraryModel {
     /// the bottle and an override per program, so the bottle must be closed.
     func setOpenGL(_ entry: LibraryEntry, _ backend: OpenGL?) {
         guard !WineServer.isRunning(prefix: entry.root.appendingPathComponent("prefix")) else {
-            problem = "Cierra el juego antes de cambiar su OpenGL."
+            problem = tr("Cierra el juego antes de cambiar su OpenGL.")
             return
         }
         var record = entry.record

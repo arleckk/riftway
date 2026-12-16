@@ -124,12 +124,12 @@ public enum StoreLauncherDownload {
 
         public var description: String {
             switch self {
-            case .status(let code): "El servidor respondió \(code)."
-            case .host(let host): "La descarga terminó en \(host), que no es del fabricante."
-            case .notInstaller: "Lo descargado no es un instalador de Windows."
-            case .unsigned: "El instalador no está firmado."
-            case .invalidSignature: "La firma del instalador no es válida: el archivo cambió después de firmarse."
-            case .signer(let expected, let got): "El instalador está firmado por \(got), no por \(expected)."
+            case .status(let code): tr("The server answered \(code)")
+            case .host(let host): tr("The download ended at \(host), which is not the publisher's")
+            case .notInstaller: tr("The download is not a Windows installer")
+            case .unsigned: tr("The installer is not signed")
+            case .invalidSignature: tr("The installer's signature is not valid: the file changed after it was signed")
+            case .signer(let expected, let got): tr("The installer is signed by \(got), not by \(expected)")
             }
         }
     }

@@ -33,18 +33,18 @@ public struct Updater: Sendable {
 
         public var description: String {
             switch self {
-            case .insecureAddress(let url): "Riftway only downloads over HTTPS (or from this Mac while developing): \(url)"
-            case .download(let url, let status): "Download failed (\(status)): \(url)"
-            case .size(let expected, let got): "The download has \(got) bytes; the feed says \(expected)"
-            case .hash(let expected, let got): "The download's SHA-256 is \(got); the feed says \(expected)"
-            case .notARuntime(let why): "The runtime archive is not a Riftway runtime: \(why)"
-            case .runtimeExists(let version): "Runtime \(version) is already installed"
-            case .notTheApp(let why): "The downloaded app is not this Riftway: \(why)"
-            case .badSignature(let why): "The downloaded app's code signature is not valid: \(why)"
-            case .otherDeveloper(let expected, let got): "The downloaded app is signed by \(got ?? "no team"), not \(expected ?? "no team") like this one"
-            case .notNewer(let version): "Version \(version) is not newer than this one"
-            case .cannotSwap(let code): "Could not swap the app bundle (errno \(code))"
-            case .requiresMacOS(let version): "It needs macOS \(version) or later"
+            case .insecureAddress(let url): tr("Riftway only downloads over HTTPS (or from this Mac while developing): \(url)")
+            case .download(let url, let status): tr("Download failed (\(status)): \(url)")
+            case .size(let expected, let got): tr("The download has \(got) bytes; the feed says \(expected)")
+            case .hash(let expected, let got): tr("The download's SHA-256 is \(got); the feed says \(expected)")
+            case .notARuntime(let why): tr("The runtime archive is not a Riftway runtime: \(why)")
+            case .runtimeExists(let version): tr("Runtime \(version) is already installed")
+            case .notTheApp(let why): tr("The downloaded app is not this Riftway: \(why)")
+            case .badSignature(let why): tr("The downloaded app's code signature is not valid: \(why)")
+            case .otherDeveloper(let expected, let got): tr("The downloaded app is signed by \(got ?? "no team"), not \(expected ?? "no team") like this one")
+            case .notNewer(let version): tr("Version \(version) is not newer than this one")
+            case .cannotSwap(let code): tr("Could not swap the app bundle (errno \(code))")
+            case .requiresMacOS(let version): tr("It needs macOS \(version) or later")
             }
         }
     }
@@ -293,13 +293,14 @@ public struct Updater: Sendable {
         }
     }
 
-    /// Starts the staged app's helper to swap the bundles after this process quits.
-    public static func launchApply(staged: URL, target: URL) throws {
+    /// Starts the staged app's helper to swap the bundles after this process
+    /// quits, and to open the new app unless told not to.
+    public static func launchApply(staged: URL, target: URL, open: Bool = true) throws {
         let helper = staged.appendingPathComponent("Contents/Helpers/riftway")
         let process = Process()
         process.executableURL = helper
         process.arguments = ["apply-update", "--staged", staged.path, "--target", target.path,
-                             "--pid", String(ProcessInfo.processInfo.processIdentifier)]
+                             "--pid", String(ProcessInfo.processInfo.processIdentifier)] + (open ? [] : ["--no-open"])
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
@@ -337,6 +338,14 @@ extension Updater {
             url = executable.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         }
         return url.pathExtension == "app" && FileManager.default.fileExists(atPath: url.appendingPathComponent("Contents/Info.plist").path) ? url : nil
+    }
+
+    /// Whether this app can be swapped for a new one: it runs from its bundle,
+    /// in a folder this user can write to (not a disk image, nor the read-only
+    /// place macOS runs a quarantined app from).
+    public static var canReplaceApp: Bool {
+        guard let app = appBundle else { return false }
+        return [app, app.deletingLastPathComponent()].allSatisfy { FileManager.default.isWritableFile(atPath: $0.path) }
     }
 
     /// Where the feed is: `RIFTWAY_FEED_URL`, or the app's `RiftwayFeedURL`.
