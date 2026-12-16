@@ -17,11 +17,13 @@ let package = Package(
     ],
     targets: [
         .target(name: "RiftwayCore"),
+        // The game's window to the front (AppKit, which RiftwayCore does without).
+        .target(name: "RiftwayActivation"),
         .executableTarget(name: "riftway", dependencies: ["RiftwayCore"]),
-        .executableTarget(name: "RiftwayShim", dependencies: ["RiftwayCore"]),
-        .executableTarget(name: "RiftwayApp", dependencies: ["RiftwayCore"]),
+        .executableTarget(name: "RiftwayShim", dependencies: ["RiftwayCore", "RiftwayActivation"]),
+        .executableTarget(name: "RiftwayApp", dependencies: ["RiftwayCore", "RiftwayActivation"]),
         .executableTarget(name: "RiftwayRelease", dependencies: ["RiftwayCore"]),
         .executableTarget(name: "RiftwayInput", dependencies: ["RiftwayCore"]),
-        .testTarget(name: "RiftwayCoreTests", dependencies: ["RiftwayCore"]),
+        .testTarget(name: "RiftwayCoreTests", dependencies: ["RiftwayCore", "RiftwayActivation"]),
     ]
 )

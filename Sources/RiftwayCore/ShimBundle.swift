@@ -118,10 +118,11 @@ public enum ShimBundle {
             "CFBundleShortVersionString": "1.0",
             "CFBundleVersion": "1",
             "LSMinimumSystemVersion": "14.0",
-            // No Dock tile of its own: the shim hands off to Wine and quits.
-            "LSUIElement": true,
             "NSHighResolutionCapable": true,
         ]
+        // No LSUIElement: macOS does not activate an app without a Dock icon when it opens, and
+        // then nobody gives the game's window the front (ActivationHandoff). The icon shows
+        // while the game loads.
         if !config.schemes.isEmpty {
             plist["CFBundleURLTypes"] = [[
                 "CFBundleURLName": config.bundleIdentifier + ".url",

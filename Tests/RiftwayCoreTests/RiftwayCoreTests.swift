@@ -200,6 +200,7 @@ WINE REGISTRY Version 2
         let config = ShimConfig(displayName: "Digimon Super Rumble", bottle: bottle, schemes: ["DSROPEN"])
         #expect(config.bundleIdentifier == "com.riftway.shim.digimon-super-rumble")
         let plist = ShimBundle.infoPlist(for: config, hasIcon: true)
+        #expect(plist["LSUIElement"] == nil)  // it could not give the game the front
         let types = try #require(plist["CFBundleURLTypes"] as? [[String: Any]])
         #expect(types.first?["CFBundleURLSchemes"] as? [String] == ["dsropen"])
         #expect(plist["CFBundleExecutable"] as? String == ShimBundle.executableName)

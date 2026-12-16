@@ -1,4 +1,5 @@
 import AppKit
+import RiftwayActivation
 import RiftwayCore
 
 /// The per-game shim. macOS opens it for the game's URL schemes (a web login
@@ -9,6 +10,12 @@ final class ShimDelegate: NSObject, NSApplicationDelegate {
     private let log = Log()
     private var config: ShimConfig?
     private var receivedURL = false
+    /// The shortcut is the active app when it starts the game: it stays until the game's
+    /// window takes the front.
+    private lazy var handoff = ActivationHandoff { [weak self] _, pid in
+        self?.log.write("shim: the game comes to the front (pid \(pid))")
+        self?.quitSoon()
+    }
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         // The raw Apple Event string, not application(_:open:): opaque URLs such as
@@ -80,6 +87,10 @@ final class ShimDelegate: NSObject, NSApplicationDelegate {
             if config.dryRun {
                 log.write("shim: dry run, would start: \(plan.logDescription(hiding: secret))")
             } else {
+                // Already active after a double-click; a link can arrive with the browser in
+                // front, and only the active app can give the game the front.
+                NSApp.activate()
+                handoff.expect(prefix: config.bottle.prefix)
                 let pid = try Launcher.start(plan, outputLog: config.sessionLog())
                 log.write("shim: started pid \(pid) in bottle \(config.bottle.name): \(plan.logDescription(hiding: secret))")
                 if InputHelper.startIfNeeded(app: config.inputHelper.map { URL(fileURLWithPath: $0) }, bottleRoot: bottleRoot) {
@@ -92,17 +103,29 @@ final class ShimDelegate: NSObject, NSApplicationDelegate {
             quitSoon()
             return false
         }
-        quitSoon()
+        if config.dryRun { quitSoon() } else { quitAfterHandoff() }
         return true
     }
 
     private func alert(_ message: String, title: String? = nil) {
-        NSApp.setActivationPolicy(.accessory)
         NSApp.activate()
         let alert = NSAlert()
         alert.messageText = title ?? ShimBundle.cannotOpenTitle(config?.displayName ?? "Riftway")
         alert.informativeText = message
         alert.runModal()
+    }
+
+    /// Waits for the game's window while this is the active app (macOS gives the front to
+    /// another app if it quits before), and no longer once the player goes elsewhere.
+    private func quitAfterHandoff() {
+        NSObject.cancelPreviousPerformRequests(withTarget: NSApp as Any)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [self] in
+            guard NSApp.isActive else { return quitSoon() }
+            NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { self.quitSoon() }
+            }
+            NSApp.perform(#selector(NSApplication.terminate(_:)), with: nil, afterDelay: ActivationHandoff.window)
+        }
     }
 
     /// More URL events can still arrive while Wine starts; quit once it is quiet.

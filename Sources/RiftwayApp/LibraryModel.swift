@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import RiftwayActivation
 import RiftwayCore
 import UniformTypeIdentifiers
 
@@ -38,6 +39,8 @@ final class LibraryModel {
     private var starting: [String: Date] = [:]
     private var watcher: Task<Void, Never>?
     private var activation: NSObjectProtocol?
+    /// Brings the window of the game just started to the front.
+    private let handoff = ActivationHandoff()
     private(set) var icons: [String: NSImage] = [:]
     /// The games with a cover of their own (an image the player chose).
     private(set) var covers: [String: NSImage] = [:]
@@ -508,6 +511,7 @@ final class LibraryModel {
             case .openWebPage(let url):
                 NSWorkspace.shared.open(url)
             case .wine(let plan, let logFile):
+                if let prefix = plan.environment["WINEPREFIX"] { handoff.expect(prefix: prefix) }
                 let pid = try Launcher.start(plan, outputLog: logFile)
                 log.write("app: started \(entry.game.name) (pid \(pid))" + (diagnose ? " to diagnose it" : ""))
                 troubles[entry.id] = nil
