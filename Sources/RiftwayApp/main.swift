@@ -264,6 +264,26 @@ if let index = arguments.firstIndex(of: "--render-settings"), arguments.count > 
 if let index = arguments.firstIndex(of: "--render-game"), arguments.count > index + 3 {
     exit(MainActor.assumeIsolated { renderGame(arguments[index + 1], tab: arguments[index + 2], to: arguments[index + 3]) })
 }
+if let index = arguments.firstIndex(of: "--render-trouble"), arguments.count > index + 3 {
+    // `--render-trouble <game id> <page.png> <report.png>`: what its last log says, on its page, and the report.
+    // With --play, it first opens the game (--diagnose: to diagnose it) and waits for it to close.
+    exit(MainActor.assumeIsolated {
+        let library = LibraryModel()
+        library.reload()
+        guard let entry = library.entries.first(where: { $0.id == arguments[index + 1] }) else { return 1 }
+        if arguments.contains("--play") {
+            library.startWatching()
+            library.play(entry, diagnosing: arguments.contains("--diagnose"))
+            let deadline = Date().addingTimeInterval(120)
+            while library.troubles[entry.id] == nil, Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.2)) }
+        } else {
+            library.showTroubleForRender(entry)
+        }
+        let page = NavigationStack { GamePage(id: entry.id, library: library, close: {}, tab: .compatibility).background(Theme.canvas) }
+        let status = snapshot(AnyView(page.frame(width: 840, height: 900)), to: arguments[index + 2])
+        return status + snapshot(AnyView(ProblemReportView(entry: entry, report: ProblemReport(entry: entry))), to: arguments[index + 3])
+    })
+}
 if let index = arguments.firstIndex(of: "--render-couch"), arguments.count > index + 1 {
     // `--render-couch <out.png> [options]`: the couch mode at 1600×900, with its options open.
     exit(MainActor.assumeIsolated {
@@ -297,12 +317,18 @@ if let index = arguments.firstIndex(of: "--render-settings"), arguments.count > 
     exit(MainActor.assumeIsolated { snapshot(AnyView(SettingsView(updates: UpdateModel(), library: LibraryModel())), to: arguments[index + 1]) })
 }
 if let index = arguments.firstIndex(of: "--render-updates"), arguments.count > index + 1 {
-    // Checks $RIFTWAY_FEED_URL and draws the update sheet.
+    // Checks $RIFTWAY_FEED_URL and draws the update sheet; with --downloading,
+    // once a third of the feed's newest runtime is down.
     exit(MainActor.assumeIsolated {
         let updates = UpdateModel()
         updates.check(manual: true)
         let deadline = Date().addingTimeInterval(30)
         while updates.phase == .checking, Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
+        if arguments.contains("--downloading"), let runtime = updates.newRuntimes.first {
+            updates.installRuntime(runtime) {}
+            let deadline = Date().addingTimeInterval(300)
+            while (updates.progress[.runtime] ?? 1) < 0.33, Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+        }
         return snapshot(AnyView(UpdateView(updates: updates, library: LibraryModel())), to: arguments[index + 1])
     })
 }

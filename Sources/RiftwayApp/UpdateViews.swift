@@ -12,8 +12,8 @@ struct UpdateView: View {
             switch updates.phase {
             case .idle, .checking:
                 HStack(spacing: 10) { ProgressView().controlSize(.small); Text("Buscando actualizaciones…") }
-            case .installing(let message):
-                HStack(spacing: 10) { ProgressView().controlSize(.small); Text(message) }
+            case .installing(let item, let version, let size):
+                installing(item, version: version, size: size)
             case .upToDate:
                 Label("Riftway \(Riftway.version) está al día.", systemImage: "checkmark.circle").foregroundStyle(.green)
             case .failed(let message):
@@ -29,6 +29,34 @@ struct UpdateView: View {
         }
         .padding(20)
         .frame(width: 480)
+    }
+
+    /// The download with its bar, then the checks, which have no measure.
+    @ViewBuilder private func installing(_ item: UpdateModel.Item, version: String, size: Int64) -> some View {
+        if let fraction = updates.progress[item], fraction < 1 {
+            VStack(alignment: .leading, spacing: 6) {
+                ProgressView(value: fraction) {
+                    switch item {
+                    case .app: Text("Descargando Riftway \(version)…")
+                    case .runtime: Text("Descargando el runtime \(version)…")
+                    }
+                }
+                HStack {
+                    Text("\(Int64(Double(size) * fraction).formatted(.byteCount(style: .file))) de \(size.formatted(.byteCount(style: .file)))")
+                    Spacer()
+                    Text(fraction.formatted(.percent.precision(.fractionLength(0))))
+                }
+                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            }
+        } else {
+            HStack(spacing: 10) {
+                ProgressView().controlSize(.small)
+                switch item {
+                case .app: Text("Comprobando Riftway \(version); se cierra y vuelve a abrir al terminar…")
+                case .runtime: Text("Comprobando e instalando el runtime \(version)…")
+                }
+            }
+        }
     }
 
     @ViewBuilder private var available: some View {

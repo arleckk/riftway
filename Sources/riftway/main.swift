@@ -82,6 +82,9 @@ Library (~/Library/Application Support/Riftway, or $RIFTWAY_HOME):
       bottle), or back to the one drawn from its icon.
   riftway diagnostics <game> on|off
       Diagnostic mode: Wine's errors and DLL loads in the bottle's logs/session-*.log.
+  riftway report <game>
+      What "Report a problem" shares: the Mac, the game's settings, and the last
+      log's errors and known causes, without personal data. It sends nothing.
   riftway fps <game> <frames per second>|off
       Pace the game with Metal (DXMT's d3d11.preferredMaxFrameRate); a Steam game's limit
       is for its programs (from its profile). Best a divisor of the display's refresh rate.
@@ -896,6 +899,8 @@ do {
             try CoverArt.set(try Data(contentsOf: URL(fileURLWithPath: options.positional[1])), in: entry.folder)
             print("Cover: \(CoverArt.url(in: entry.folder).path)")
         }
+    case "report":
+        print(ProblemReport(entry: try findGame(Library(), options.positional.first)).markdown())
     case "diagnostics", "program-dll", "d3d11", "fps", "hud":
         let library = Library()
         let entry = try findGame(library, options.positional.first)

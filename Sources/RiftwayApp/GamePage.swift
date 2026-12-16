@@ -29,6 +29,7 @@ struct GamePage: View {
     @State private var playSettings = false
     @State private var controllerSettings = false
     @State private var confirmTrash = false
+    @State private var reporting = false
 
     init(id: String, library: LibraryModel, close: @escaping () -> Void, pad: PadNavigation? = nil, tab: Tab = .summary) {
         self.id = id
@@ -44,6 +45,9 @@ struct GamePage: View {
                 VStack(alignment: .leading, spacing: 0) {
                     GameHeader(entry: entry, library: library, controls: { controllerSettings = true })
                     VStack(alignment: .leading, spacing: 18) {
+                        if let trouble = library.troubles[entry.id], !library.running.contains(entry.id) {
+                            TroubleNotice(entry: entry, trouble: trouble, library: library, report: { reporting = true })
+                        }
                         Picker("Sección", selection: $tab) {
                             ForEach(Tab.allCases) { Text($0.title).tag($0) }
                         }
@@ -55,7 +59,7 @@ struct GamePage: View {
                         case (.summary, nil): SummaryTab(entry: entry, library: library)
                         case (.controls, let store?): StoreControlsTab(entry: entry, store: store, library: library)
                         case (.controls, nil): ControlsTab(entry: entry, edit: { controllerSettings = true })
-                        case (.compatibility, _): CompatibilityTab(entry: entry, library: library)
+                        case (.compatibility, _): CompatibilityTab(entry: entry, library: library, report: { reporting = true })
                         case (.advanced, _): AdvancedTab(entry: entry, library: library, playSettings: { playSettings = true },
                                                          trash: { confirmTrash = true })
                         }
@@ -78,6 +82,7 @@ struct GamePage: View {
                 }
             }
             .sheet(isPresented: $playSettings) { PlaySettingsView(entry: entry, library: library) }
+            .sheet(isPresented: $reporting) { ProblemReportView(entry: entry) }
             .sheet(isPresented: $controllerSettings) { ControllerEditorView(entry: entry, library: library) }
             .confirmationDialog(entry.game.store == nil ? "¿Mover \(entry.game.name) a la Papelera?" : "¿Quitar \(entry.game.name) de la biblioteca?",
                                 isPresented: $confirmTrash) {
@@ -340,6 +345,7 @@ private struct ControlsTab: View {
 private struct CompatibilityTab: View {
     let entry: LibraryEntry
     @Bindable var library: LibraryModel
+    let report: () -> Void
 
     var body: some View {
         let isOpen = library.running.contains(entry.id)
@@ -392,6 +398,16 @@ private struct CompatibilityTab: View {
                         Label(ReportText.anticheat(finding), systemImage: "shield.lefthalf.filled").font(.callout)
                     }
                 }
+            }
+            Block(title: tr("¿No funciona bien?")) {
+                HStack {
+                    if entry.game.store == nil {
+                        Button("Abrir con diagnóstico") { library.play(entry, diagnosing: true) }.disabled(isOpen || !entry.canPlay)
+                    }
+                    Button("Reportar un problema…", action: report)
+                }
+                Text("El reporte junta los datos de tu Mac, los ajustes del juego y los errores del último log. Lo revisas antes de enviarlo.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
     }

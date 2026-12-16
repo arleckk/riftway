@@ -120,22 +120,30 @@ public struct Updater: Sendable {
     }
 
     /// Downloads a file of the feed into `Updates/Downloads` and checks it.
-    public func download(_ download: ReleaseManifest.Download) async throws -> URL {
+    /// `progress` gets 0…1; at 1 the checks (and the unpacking) are still to come.
+    public func download(_ download: ReleaseManifest.Download, progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> URL {
         let source = try resolve(download)
         let downloads = folder.appendingPathComponent("Downloads", isDirectory: true)
         try FileManager.default.createDirectory(at: downloads, withIntermediateDirectories: true)
         let target = downloads.appendingPathComponent(download.sha256 + "-" + source.lastPathComponent)
-        if FileManager.default.fileExists(atPath: target.path), (try? Self.verify(target, against: download)) != nil { return target }
+        if FileManager.default.fileExists(atPath: target.path), (try? Self.verify(target, against: download)) != nil {
+            progress(1)
+            return target
+        }
         let temporary: URL
         if source.isFileURL {
             temporary = downloads.appendingPathComponent(".\(UUID().uuidString)")
             try FileManager.default.copyItem(at: source, to: temporary)
         } else {
-            let (file, response) = try await URLSession.shared.download(from: source)
+            let (file, response) = try await Downloader.download(source, progress: progress)
             let status = (response as? HTTPURLResponse)?.statusCode ?? 200
-            guard status == 200 else { throw Failure.download(source.absoluteString, status: status) }
+            guard status == 200 else {
+                try? FileManager.default.removeItem(at: file)
+                throw Failure.download(source.absoluteString, status: status)
+            }
             temporary = file
         }
+        progress(1)
         do {
             try Self.verify(temporary, against: download)
             try? FileManager.default.removeItem(at: target)
@@ -191,11 +199,12 @@ public struct Updater: Sendable {
 
     /// Downloads, unpacks and installs a runtime. Bottles keep the runtime
     /// they were made with; new bottles use the newest.
-    public func install(runtime release: ReleaseManifest.RuntimeRelease) async throws -> RiftwayHome.InstalledRuntime {
+    public func install(runtime release: ReleaseManifest.RuntimeRelease,
+                        progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> RiftwayHome.InstalledRuntime {
         guard VersionNumber.macOS(meets: release.minimumMacOS) else { throw Failure.requiresMacOS(release.minimumMacOS) }
         let target = home.runtimes.appendingPathComponent(release.version, isDirectory: true)
         guard !FileManager.default.fileExists(atPath: target.path) else { throw Failure.runtimeExists(release.version) }
-        let archive = try await download(release.download)
+        let archive = try await download(release.download, progress: progress)
         defer { try? FileManager.default.removeItem(at: archive) }
         return try installRuntime(archive: archive, version: release.version)
     }
@@ -233,9 +242,10 @@ public struct Updater: Sendable {
     /// Downloads and unpacks a new Riftway.app next to `current` (same disk,
     /// so the swap is one rename) and checks that it is this app, newer, and
     /// validly signed by the same developer.
-    public func stage(app release: ReleaseManifest.AppRelease, replacing current: URL) async throws -> URL {
+    public func stage(app release: ReleaseManifest.AppRelease, replacing current: URL,
+                      progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> URL {
         guard VersionNumber.macOS(meets: release.minimumMacOS) else { throw Failure.requiresMacOS(release.minimumMacOS) }
-        let zip = try await download(release.download)
+        let zip = try await download(release.download, progress: progress)
         defer { try? FileManager.default.removeItem(at: zip) }
         let fm = FileManager.default
         let staging = try fm.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: current, create: true)

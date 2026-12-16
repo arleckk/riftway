@@ -172,10 +172,12 @@ public enum StoreLauncherDownload {
 }
 
 /// A URLSession download that reports its progress (the async API does not).
-private final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
     private let progress: @Sendable (Double) -> Void
     private var continuation: CheckedContinuation<(URL, URLResponse), Error>?
     private var result: (URL, URLResponse)?
+    /// The last fraction told: only the (serial) delegate queue touches it.
+    private var told = 0.0
     private let lock = NSLock()
 
     private init(progress: @escaping @Sendable (Double) -> Void) {
@@ -200,7 +202,11 @@ private final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64,
                     totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
         guard totalBytesExpectedToWrite > 0 else { return }
-        progress(Double(totalBytesWritten) / Double(totalBytesExpectedToWrite))
+        let fraction = min(1, Double(totalBytesWritten) / Double(totalBytesExpectedToWrite))
+        // A few hundred steps are enough, however large the file.
+        guard fraction >= told + 0.002 || (fraction == 1 && told < 1) else { return }
+        told = fraction
+        progress(fraction)
     }
 
     /// The file goes away when this returns: move it somewhere of ours.

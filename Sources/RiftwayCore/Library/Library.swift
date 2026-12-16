@@ -153,7 +153,9 @@ public struct LibraryEntry: Sendable, Equatable, Identifiable {
     public var setup: BottleSetup? {
         // A launcher's game's own profile is one of `storeProfiles`, never the bottle's.
         let bottle = bottleProfile ?? (game.store == nil ? profile : nil)
-        return runtime.map { BottleSetup(runtime: $0, root: root, options: record.options, profile: bottle,
+        var options = record.options
+        if let dpi = options.appDPI { options.appDPI = (dpi.dpi, interfacePrograms) }
+        return runtime.map { BottleSetup(runtime: $0, root: root, options: options, profile: bottle,
                                          runtimeVersion: record.runtimeVersion, storeProfiles: storeProfiles) }
     }
 
@@ -163,19 +165,52 @@ public struct LibraryEntry: Sendable, Equatable, Identifiable {
     /// The programs an interface size applies to: the list the player made, or
     /// else `defaultInterfacePrograms`. Wine gives the DPI only to the programs named.
     public var interfacePrograms: [String] {
-        if let programs = record.options.appDPI?.programs, !programs.isEmpty { return programs }
-        return defaultInterfacePrograms
+        guard let programs = record.options.appDPI?.programs, !programs.isEmpty else { return defaultInterfacePrograms }
+        // Up to 0.1.1 choosing a size saved the programs beside the primary one,
+        // without the WebView2 ones: that list is still the default, not a choice.
+        if let path = game.primary?.windowsPath, Set(programs.map { $0.lowercased() }) == Set(programsBeside(path).map { $0.lowercased() }) {
+            return defaultInterfacePrograms
+        }
+        return programs
     }
 
     /// The programs the profile names (Steam's webhelper draws its window), or
     /// else the primary program's file and the programs beside it: a launcher
     /// often opens its window from another program of its folder (FF7FS's
-    /// launcher starts PhoenixDown.exe).
+    /// launcher starts PhoenixDown.exe). With Edge WebView2, also the programs
+    /// of the subfolder that has it (PhoenixDownWeb/PhoenixDownWeb.exe) and
+    /// Edge's own, which draws what is inside the window.
     public var defaultInterfacePrograms: [String] {
         if let named = (bottleProfile ?? profile)?.appDPI?.programs, !named.isEmpty { return named }
-        guard let path = game.primary?.windowsPath,
-              let file = path.split(whereSeparator: { $0 == "\\" || $0 == "/" }).last else { return [] }
-        return [String(file)] + siblingPrograms(of: path)
+        guard let path = game.primary?.windowsPath else { return [] }
+        let beside = programsBeside(path)
+        var seen = Set<String>()
+        return (beside + (beside.isEmpty ? [] : webViewPrograms(near: path))).filter { seen.insert($0.lowercased()).inserted }
+    }
+
+    /// A program's file name and those of the other programs in its folder.
+    private func programsBeside(_ windowsPath: String) -> [String] {
+        guard let file = windowsPath.split(whereSeparator: { $0 == "\\" || $0 == "/" }).last else { return [] }
+        return [String(file)] + siblingPrograms(of: windowsPath)
+    }
+
+    /// The programs that draw a window with Edge WebView2, when the program's
+    /// folder or one directly inside it carries WebView2's library.
+    private func webViewPrograms(near windowsPath: String) -> [String] {
+        let bottle = Bottle(name: id, prefix: root.appendingPathComponent("prefix").path, backend: .wine(wine: "/usr/bin/false"))
+        let fm = FileManager.default
+        guard let folder = bottle.unixURL(forWindowsPath: windowsPath)?.deletingLastPathComponent(),
+              let names = try? fm.contentsOfDirectory(atPath: folder.path) else { return [] }
+        let libraries: Set = ["webview2loader.dll", "microsoft.web.webview2.core.dll"]
+        var found = names.contains { libraries.contains($0.lowercased()) }
+        var programs: [String] = []
+        for name in names.sorted() {
+            guard let inside = try? fm.contentsOfDirectory(atPath: folder.appendingPathComponent(name).path),
+                  inside.contains(where: { libraries.contains($0.lowercased()) }) else { continue }
+            found = true
+            programs += inside.filter { $0.lowercased().hasSuffix(".exe") && !$0.lowercased().hasPrefix("unins") }.sorted()
+        }
+        return found ? programs + ["msedgewebview2.exe"] : []
     }
 
     /// What the player can choose from for the interface size: the programs it

@@ -492,7 +492,10 @@
 "Todavía no hay versiones publicadas." = "No versions have been published yet.";
 "Riftway no está corriendo desde su app (Riftway.app); actualízalo compilando desde el código." = "Riftway is not running from its app (Riftway.app); update it by building from source.";
 "Descargando Riftway %@…" = "Downloading Riftway %@…";
-"Descargando el runtime %@ (%lld MB)…" = "Downloading runtime %@ (%lld MB)…";
+"Descargando el runtime %@…" = "Downloading runtime %@…";
+"%@ de %@" = "%@ of %@";
+"Comprobando Riftway %@; se cierra y vuelve a abrir al terminar…" = "Checking Riftway %@; it quits and opens again when done…";
+"Comprobando e instalando el runtime %@…" = "Checking and installing runtime %@…";
 "Desinstalar" = "Uninstall";
 "Desinstalar Riftway…" = "Uninstall Riftway…";
 "Mueve a la Papelera la app, sus apps puente y los runtimes. Nada se borra definitivamente." = "Moves the app, its bridge apps and the runtimes to the Trash. Nothing is permanently deleted.";
@@ -505,3 +508,21 @@
 "El runtime de Windows incluye componentes de terceros con sus propias licencias: " = "The Windows runtime includes third-party components with their own licenses: ";
 ". Sus textos están en " = ". Their texts are in ";
 ", y el código fuente y los parches de cada runtime se publican junto con su versión.\n" = ", and the source code and patches of each runtime are published with its version.\n";
+
+/* Report a problem */
+"¿No funciona bien?" = "Not Working Well?";
+"Abrir con diagnóstico" = "Open with Diagnostics";
+"Reportar un problema…" = "Report a Problem…";
+"El reporte junta los datos de tu Mac, los ajustes del juego y los errores del último log. Lo revisas antes de enviarlo." = "The report gathers your Mac's details, the game's settings and the last log's errors. You review it before sending it.";
+"¿No abrió bien?" = "Didn't Open Properly?";
+"Descartar" = "Dismiss";
+"El log no muestra una causa conocida. Un reporte ayuda a encontrarla." = "The log shows no known cause. A report helps find it.";
+"La última sesión se cerró muy pronto. Ábrelo con diagnóstico y, cuando se cierre, Riftway te dice lo que encontró." = "The last session closed very soon. Open it with diagnostics and, when it closes, Riftway tells you what it found.";
+"Reportar un problema con %@" = "Report a Problem with %@";
+"¿Qué pasó, y qué esperabas?" = "What happened, and what did you expect?";
+"Esto es lo que se comparte" = "This is what is shared";
+"Leyendo el último log…" = "Reading the last log…";
+"Riftway quita tu nombre, rutas, correos, enlaces y claves, pero revísalo antes de continuar: los issues de GitHub son públicos. GitHub te pide una cuenta, y nada se publica hasta que tú lo confirmes ahí." = "Riftway removes your name, paths, emails, links and keys, but review it before continuing: GitHub issues are public. GitHub asks for an account, and nothing is published until you confirm it there.";
+"Copiado" = "Copied";
+"Copiar reporte" = "Copy Report";
+"Continuar en GitHub…" = "Continue on GitHub…";

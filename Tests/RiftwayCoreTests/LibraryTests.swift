@@ -309,6 +309,26 @@ let installedSystemReg = #"""
         let chosen = try #require(library.entry(at: root))
         #expect(chosen.interfacePrograms == ["g_launcher.exe", "Other.exe"])
         #expect(chosen.interfaceCandidates == ["g_launcher.exe", "Other.exe", "Window.exe", "python.exe"])
+
+        // A window drawn with Edge WebView2 from a subfolder: its program and Edge's
+        // count too, also in a bottle whose size was chosen before (0.1.1 and older).
+        let web = folder.appendingPathComponent("Web")
+        try FileManager.default.createDirectory(at: web, withIntermediateDirectories: true)
+        for file in ["Web.exe", "WebView2Loader.dll"] {
+            FileManager.default.createFile(atPath: web.appendingPathComponent(file).path, contents: Data())
+        }
+        let wine = home.runtimes.appendingPathComponent("rw-1/bin")
+        try FileManager.default.createDirectory(at: wine, withIntermediateDirectories: true)
+        FileManager.default.createFile(atPath: wine.appendingPathComponent("wine").path, contents: Data(), attributes: [.posixPermissions: 0o755])
+        let all = ["g_launcher.exe", "Window.exe", "Web.exe", "msedgewebview2.exe"]
+        record.options.appDPI = (192, ["g_launcher.exe", "Window.exe"])
+        try library.save(record, in: root)
+        let old = try #require(library.entry(at: root))
+        #expect(old.interfacePrograms == all)
+        #expect(old.setup?.options.appDPI?.programs == all)
+        record.options.appDPI = (192, ["g_launcher.exe"])
+        try library.save(record, in: root)
+        #expect(try #require(library.entry(at: root)).setup?.options.appDPI?.programs == ["g_launcher.exe"])
     }
 
     @Test func linksMustUseTheGamesSchemeAndCommandsRun() throws {

@@ -110,6 +110,34 @@ func makeApp(at url: URL, identifier: String = "com.riftway.app", version: Strin
         #expect(store.profile(id: "feed-game") == profile)
     }
 
+    @Test func downloadsTellHowFarTheyAre() async throws {
+        final class Steps: @unchecked Sendable {
+            private let lock = NSLock()
+            private var values: [Double] = []
+            func add(_ value: Double) { lock.withLock { values.append(value) } }
+            var all: [Double] { lock.withLock { values } }
+        }
+        let fixture = try FeedFixture()
+        defer { fixture.remove() }
+        let bytes = Data(count: 20_000_000)
+        let published = try fixture.publish("big.bin", bytes)
+
+        let steps = Steps()
+        let (file, _) = try await Downloader.download(fixture.root.appendingPathComponent("feed/big.bin")) { steps.add($0) }
+        defer { try? FileManager.default.removeItem(at: file) }
+        #expect(steps.all.last == 1)
+        #expect(zip(steps.all, steps.all.dropFirst()).allSatisfy { $0 < $1 })
+        #expect(steps.all.count <= 501)
+
+        // It ends at 1 too when the file was already there.
+        let download = ReleaseManifest.Download(url: "big.bin", sha256: published["sha256"] as! String, size: Int64(bytes.count))
+        for _ in 0..<2 {
+            let steps = Steps()
+            _ = try await fixture.updater.download(download) { steps.add($0) }
+            #expect(steps.all.last == 1)
+        }
+    }
+
     @Test func runtimesUnpackIntoTheirVersion() async throws {
         let fixture = try FeedFixture()
         defer { fixture.remove() }

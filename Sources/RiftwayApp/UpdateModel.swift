@@ -14,12 +14,16 @@ final class UpdateModel {
         case checking
         /// Something to offer: the app, runtimes, or both.
         case available
-        case installing(String)
+        case installing(Item, version: String, size: Int64)
         case upToDate
         case failed(String)
     }
 
+    enum Item: Hashable { case app, runtime }
+
     var phase: Phase = .idle
+    /// How far each download is (0…1); at 1 it is being checked and unpacked.
+    private(set) var progress: [Item: Double] = [:]
     var showsSheet = false
     private(set) var manifest: ReleaseManifest?
     let feedURL = Updater.configuredFeedURL
@@ -142,13 +146,25 @@ final class UpdateModel {
         if let ready, ready.version == release.version, isIntact(ready) { return ready }
         if let staging, staging.version == release.version { return try await staging.task.value }
         guard let updater else { throw CancellationError() }
-        let task = Task { StagedApp(version: release.version, bundle: try await updater.stage(app: release, replacing: current)) }
+        let report = follow(.app)
+        let task = Task { StagedApp(version: release.version, bundle: try await updater.stage(app: release, replacing: current, progress: report)) }
         staging = (release.version, task)
-        defer { staging = nil }
+        defer { staging = nil; progress[.app] = nil }
         let staged = try await task.value
         if let ready { try? FileManager.default.removeItem(at: ready.bundle.deletingLastPathComponent()) }
         ready = staged
         return staged
+    }
+
+    /// Starts an item's progress at 0 and returns what keeps it up to date.
+    private func follow(_ item: Item) -> @Sendable (Double) -> Void {
+        progress[item] = 0
+        return { [weak self] fraction in
+            Task { @MainActor in
+                // Late or out of order: never backwards, nor after it ended.
+                if let self, let known = self.progress[item], fraction > known { self.progress[item] = fraction }
+            }
+        }
     }
 
     /// The staged app waits in a temporary folder, which macOS can clean up.
@@ -208,7 +224,7 @@ final class UpdateModel {
             phase = .failed(tr("Riftway no está corriendo desde su app (Riftway.app); actualízalo compilando desde el código."))
             return
         }
-        phase = .installing(tr("Descargando Riftway \(release.version)…"))
+        phase = .installing(.app, version: release.version, size: release.download.size)
         Task {
             do {
                 try apply(try await stage(release, replacing: current), reopen: true)
@@ -221,10 +237,12 @@ final class UpdateModel {
 
     func installRuntime(_ release: ReleaseManifest.RuntimeRelease, then done: @escaping () -> Void) {
         guard let updater else { return }
-        phase = .installing(tr("Descargando el runtime \(release.version) (\(release.download.size / 1_000_000) MB)…"))
+        phase = .installing(.runtime, version: release.version, size: release.download.size)
+        let report = follow(.runtime)
         Task {
+            defer { progress[.runtime] = nil }
             do {
-                _ = try await updater.install(runtime: release)
+                _ = try await updater.install(runtime: release, progress: report)
                 log.write("update: runtime \(release.version) installed")
                 done()
                 phase = newApp != nil || !newRuntimes.isEmpty ? .available : .upToDate

@@ -49,7 +49,8 @@ clic, se ajustan por juego y se diagnostican sin abrir Terminal.
   memoria. Es de toda la botella. CLI: `riftway fps <juego> N|off`, `riftway hud <juego> on|off`.
 - Tamaño de la interfaz (pestaña Avanzado): 100 %, 150 % o 200 %, como la escala de
   Windows, o lo que diga el perfil (Steam: 200 %). Es el DPI que ven los programas que
-  nombra el perfil (`app_dpi`) o el programa principal (`WINE_APP_DPI`). Wine da 96 DPI
+  nombra el perfil (`app_dpi`) o el programa principal, los de su carpeta y los que dibujan con
+  Edge WebView2 (`WINE_APP_DPI`). Wine da 96 DPI
   en una pantalla Retina, así que los launchers se dibujan a la mitad. Al cambiarlo,
   o el perfil, se reconstruyen todas las apps puente de la botella, también las de
   los juegos de su launcher.
@@ -61,6 +62,15 @@ clic, se ajustan por juego y se diagnostican sin abrir Terminal.
 | R3.1 | Logs por sesión en `~/Library/Logs/Riftway/<botella>/`, con `WINEDEBUG` configurable desde la UI. |
 | R3.2 | "Exportar reporte": versión de macOS, chip, runtime, perfil, `bottle.json`, últimos logs. Se quitan rutas del usuario y se censuran tokens y correos con las mismas reglas que el puente. |
 | R3.3 | Detector de causas comunes en los logs: DLL faltante, driver de kernel rechazado (anti-cheat), D3D12 no disponible, Rosetta ausente. |
+
+**Implementado (2026-12-16):** R3.2 y R3.3. `SessionLog` lee el principio y el final del último
+log (un log de diagnóstico puede pesar GB) y solo da causas que Wine dice de forma explícita:
+bibliotecas que faltan, Direct3D 12, drivers de kernel (sin contar los de Wine) y cierres por
+error. Si un juego se cierra solo en menos de un minuto, su página ofrece abrirlo una vez con
+diagnóstico, sin dejar encendido el modo. "Reportar un problema" muestra el reporte completo y
+abre un issue de GitHub ya lleno; `Redaction` quita nombres, rutas, correos, enlaces, direcciones
+y claves, y de las variables solo van los nombres. También: `riftway report <juego>`. Un juego
+que detecta la falta de Direct3D 12 por su cuenta y muestra su propio aviso no deja rastro en el log.
 
 ## Fuera de alcance (v1)
 

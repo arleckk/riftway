@@ -35,7 +35,8 @@ medias o nada.
 | Palworld (Steam) | ⚠️ Jugable con problemas | **El personaje del jugador no se ve** (en investigación). El control necesita desactivar Steam Input para el juego. ~20 FPS a 4K en Épico |
 | Epic, GOG Galaxy, EA app, Ubisoft Connect, Battle.net | ❔ Sin probar | Riftway descarga sus instaladores de Windows, pero no se han probado |
 
-¿Probaste otro? Abre un issue con el juego, tu Mac, la versión de macOS y qué pasó.
+¿Probaste otro? En su página, Compatibilidad › Reportar un problema arma el issue con los
+datos de tu Mac y los errores del último log, sin datos personales; lo revisas antes de publicarlo.
 
 ### Lo que hay
 
@@ -53,6 +54,8 @@ medias o nada.
   firma y la instala al salir (se puede apagar en Ajustes).
 - **Por juego**: perfil, Direct3D 11 por DXMT o wined3d, límite de FPS, HUD de Metal,
   tamaño de la interfaz, modo diagnóstico, y elegir o cambiar el disco donde vive.
+- **Si un juego no abre**: Riftway ofrece abrirlo con diagnóstico y dice lo que encontró
+  (archivos que faltan, Direct3D 12, drivers de kernel).
 
 ### Lo que no
 

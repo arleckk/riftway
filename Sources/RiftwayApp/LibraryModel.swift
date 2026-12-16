@@ -46,6 +46,14 @@ final class LibraryModel {
     private(set) var palettes: [String: CoverPalette] = [:]
     /// When each open game was first seen open, for its session time.
     private(set) var runningSince: [String: Date] = [:]
+    /// Games whose last session looks like it failed, until it is dismissed or played again.
+    private(set) var troubles: [String: SessionTrouble] = [:]
+    /// Games the player stopped: closing soon is no failure.
+    private var stopped: Set<String> = []
+    /// Games opened to find out why they fail: their log is read however long they last.
+    private var diagnosing: Set<String> = []
+    /// A session shorter than this closed by itself too soon.
+    private static let shortSession: TimeInterval = 60
     var job: InstallJob?
     /// A game whose page the main window should show (from the couch mode).
     var requestedPage: String?
@@ -127,6 +135,7 @@ final class LibraryModel {
         now.formUnion(starting.keys)
         let closed = running.subtracting(now)
         if now != running { running = now }
+        for id in closed { sessionClosed(id) }
         for id in now where runningSince[id] == nil { runningSince[id] = Date() }
         for id in runningSince.keys where !now.contains(id) { runningSince[id] = nil }
         for id in closed {
@@ -136,6 +145,32 @@ final class LibraryModel {
         // every 10 s (reading its manifests is cheap).
         ticks += 1
         if ticks % 5 == 0, entries.contains(where: { $0.game.store == nil && now.contains($0.id) }) { checkStoreGames() }
+    }
+
+    /// Looks at why a game closed, when the player opened it to find out or it
+    /// closed by itself at once. A launcher's game is the launcher's to explain.
+    private func sessionClosed(_ id: String) {
+        let wasStopped = stopped.remove(id) != nil, wasDiagnosing = diagnosing.remove(id) != nil
+        guard let entry = entries.first(where: { $0.id == id }), entry.game.store == nil, let since = runningSince[id],
+              wasDiagnosing || (!wasStopped && Date().timeIntervalSince(since) < Self.shortSession) else { return }
+        let root = entry.root
+        Task {
+            let trouble = await Task.detached {
+                // The log's first line can come just before the game counts as open.
+                let log = SessionLog.newest(in: root, since: since.addingTimeInterval(-5))
+                return SessionTrouble(problems: log?.problems() ?? [], hasLog: log != nil)
+            }.value
+            if !running.contains(id) { troubles[id] = trouble }
+            log.write("app: \(entry.game.name) closed soon; \(trouble.hasLog ? "\(trouble.problems.count) known causes in its log" : "no log")")
+        }
+    }
+
+    func dismissTrouble(_ entry: LibraryEntry) { troubles[entry.id] = nil }
+
+    /// Developer aid, for `--render-trouble`.
+    func showTroubleForRender(_ entry: LibraryEntry) {
+        let log = SessionLog.newest(in: entry.root)
+        troubles[entry.id] = SessionTrouble(problems: log?.problems() ?? [], hasLog: log != nil)
     }
 
     private func sessionEnded(_ entry: LibraryEntry) {
@@ -462,17 +497,22 @@ final class LibraryModel {
 
     // MARK: Playing
 
-    func play(_ entry: LibraryEntry, program: DiscoveredProgram? = nil) {
+    /// `diagnosing`: this once in diagnostic mode, to say why it fails when it closes.
+    func play(_ entry: LibraryEntry, program: DiscoveredProgram? = nil, diagnosing diagnose: Bool = false) {
         // From disk: the CLI may have changed it (what Play starts) since the
         // last reload, and saving the stale copy below would undo that.
-        let entry = library.current(entry) ?? entry
+        var entry = library.current(entry) ?? entry
+        if diagnose { entry.record.options.diagnostics = true }  // not saved: only `game` is
         do {
             switch try GameLauncher.action(for: entry, program: program) {
             case .openWebPage(let url):
                 NSWorkspace.shared.open(url)
             case .wine(let plan, let logFile):
                 let pid = try Launcher.start(plan, outputLog: logFile)
-                log.write("app: started \(entry.game.name) (pid \(pid))")
+                log.write("app: started \(entry.game.name) (pid \(pid))" + (diagnose ? " to diagnose it" : ""))
+                troubles[entry.id] = nil
+                stopped.remove(entry.id)
+                if diagnose { diagnosing.insert(entry.id) } else { diagnosing.remove(entry.id) }
                 // Steam Input handles a launcher's games.
                 if entry.game.store == nil {
                     InputHelper.startIfNeeded(app: InputHelper.bundle(nextTo: shimBinary), bottleRoot: entry.root)
@@ -494,6 +534,7 @@ final class LibraryModel {
         do {
             let pid = try Launcher.start(try GameLauncher.uninstallPlan(for: entry))
             log.write("app: started the uninstaller of \(entry.game.name) (pid \(pid))")
+            stopped.insert(entry.id)  // an uninstaller that closes soon is no failure
             starting[entry.id] = Date()
             running.insert(entry.id)
         } catch {
@@ -510,6 +551,7 @@ final class LibraryModel {
             return
         }
         guard let setup = entry.setup else { return }
+        stopped.insert(entry.id)
         Task.detached { try? setup.killAll() }
     }
 

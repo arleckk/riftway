@@ -107,3 +107,29 @@
 "not a Steam Input controller configuration (controller_mappings)" = "no es una configuración de control de Steam Input (controller_mappings)";
 "unexpected %@ at character %lld" = "%@ inesperado en el carácter %lld";
 "unterminated text from character %lld" = "texto sin cerrar desde el carácter %lld";
+
+/* Report a problem */
+"%@ could not start: it is missing %@." = "%@ no pudo abrir: le falta %@.";
+"%@ needs Direct3D 12, which Riftway does not support yet." = "%@ necesita Direct3D 12, que Riftway todavía no soporta.";
+"It tried to load the Windows kernel driver %@, which cannot work on a Mac." = "Intentó cargar el driver de kernel de Windows %@, que no puede funcionar en una Mac.";
+"A program of the game crashed." = "Un programa del juego falló y se cerró.";
+"Check that the whole game was copied or installed, with the files next to the program. If it asks for a Microsoft package (Visual C++, .NET), install it in the same game." = "Revisa que el juego se haya copiado o instalado completo, con los archivos que van junto al programa. Si pide un paquete de Microsoft (Visual C++, .NET), instálalo en el mismo juego.";
+"If the game has a Direct3D 11 mode (many start with -dx11), choose it in Set Up Play, under Advanced." = "Si el juego tiene un modo Direct3D 11 (muchos abren con -dx11), elígelo en Configurar Jugar, en Avanzado.";
+"It is usually an anti-cheat or copy protection. Riftway does not try to get around them." = "Suele ser un anti-cheat o una protección contra copias. Riftway no intenta evadirlos.";
+"not installed" = "no está instalado";
+"Status in Riftway" = "Estado en Riftway";
+"Profile" = "Perfil";
+"none" = "ninguno";
+"Store" = "Tienda";
+"Program" = "Programa";
+"Game version" = "Versión del juego";
+"variables" = "variables";
+"Settings" = "Ajustes";
+"none (diagnostic mode is off)" = "ninguno (el modo diagnóstico está apagado)";
+"What happened" = "Qué pasó";
+"Not described" = "Sin descripción";
+"Details" = "Detalles";
+"Game" = "Juego";
+"What the log says" = "Lo que dice el log";
+"Errors in the last log" = "Errores del último log";
+"Paste the report here." = "Pega aquí el reporte.";
