@@ -22,9 +22,9 @@
 	<key>CFBundleIconFile</key>
 	<string>Riftway</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.1.0</string>
+	<string>0.1.1</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>2</string>
 	<!-- The runtime's minimum (runtime.json); Riftway is useless without it. -->
 	<key>LSMinimumSystemVersion</key>
 	<string>26.0</string>
