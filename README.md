@@ -19,7 +19,7 @@ motor común más **perfiles declarativos por juego** ([`profiles/`](profiles)).
 | | |
 |---|---|
 | Hardware probado | Mac con Apple Silicon (M3 Max), macOS 26.6 |
-| Releases | [0.1.1](https://github.com/arleckk/riftway/releases/latest), de prueba, con el runtime `rw-0.1.14`; también se compila desde el código |
+| Releases | [0.1.2](https://github.com/arleckk/riftway/releases/latest), de prueba, con el runtime `rw-0.1.14`; también se compila desde el código |
 | Firma | Ad hoc (sin Developer ID ni notarización): la primera vez, macOS lo bloquea; ábrelo desde Configuración del Sistema › Privacidad y seguridad › "Abrir de todos modos" |
 | Hitos | M0, M1, M3 y M6 hechos; M2, M4 y M5 a medias ([plan](docs/PLAN.md#hitos)) |
 
@@ -76,8 +76,8 @@ scripts/build-app.sh          # arma build/Riftway.app (firma ad hoc)
 open build/Riftway.app
 ```
 
-La app necesita un runtime de Wine. Todavía no se publica uno: se compila con la receta de
-[`runtime/`](runtime) siguiendo [docs/RUNTIME-BUILD.md](docs/RUNTIME-BUILD.md) (Wine, DXMT y
+La app necesita un runtime de Wine: la app ofrece descargar el publicado con cada release.
+También se compila con la receta de [`runtime/`](runtime) siguiendo [docs/RUNTIME-BUILD.md](docs/RUNTIME-BUILD.md) (Wine, DXMT y
 sus dependencias, desde fuentes fijadas) y se instala desde la app (Archivo › Instalar
 runtime…) o con `riftway runtime-install <carpeta>`.
 
