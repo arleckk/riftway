@@ -32,6 +32,8 @@ final class InstallJob: Identifiable {
 final class LibraryModel {
     private(set) var entries: [LibraryEntry] = []
     private(set) var runtimes: [RiftwayHome.InstalledRuntime] = []
+    /// Help › Report a Problem: the report sheet about Riftway or any game.
+    var reportsProblem = false
     /// Games whose bottle has programs open, however they were started (the
     /// app, the game's site through its bridge, a launcher).
     private(set) var running: Set<String> = []

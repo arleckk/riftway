@@ -4,11 +4,17 @@ import Foundation
 /// runtime, the game's settings, what the last log says and its errors. It is
 /// shown before it goes anywhere, and nothing is sent by itself.
 public struct ProblemReport: Sendable {
-    public var gameName: String
+    /// The game it is about; nil for Riftway itself (the runtime, updates,
+    /// installing).
+    public var gameName: String?
     public var facts: [(label: String, value: String)]
     public var problems: [SessionProblem]
     /// The last session's errors, already without personal data.
     public var logLines: [String]
+    /// The game's last session log, whole, for the log package.
+    public var sessionLog: SessionLog?
+    /// What hides personal data, in the report and in the log package.
+    public let redaction: Redaction
 
     public static let newIssue = URL(string: "https://github.com/arleckk/riftway/issues/new")!
     /// GitHub refuses addresses past 8 KB.
@@ -17,16 +23,16 @@ public struct ProblemReport: Sendable {
     public init(entry: LibraryEntry) {
         let game = entry.game
         let redaction = Redaction(schemes: game.schemes)
-        let lines = SessionLog.newest(in: entry.root)?.lines() ?? []
+        let session = SessionLog.newest(in: entry.root)
+        let lines = session?.lines() ?? []
+        self.redaction = redaction
+        sessionLog = session
         gameName = game.name
         problems = SessionLog.problems(in: lines)
         logLines = SessionLog.notable(lines).map(redaction.apply)
 
         let options = entry.setup?.effectiveOptions ?? entry.record.options
-        var facts: [(String, String)] = [
-            ("Riftway", Riftway.version),
-            ("Mac", "\(Self.chip), \(ProcessInfo.processInfo.physicalMemory >> 30) GB"),
-            ("macOS", Self.systemVersion),
+        var facts: [(String, String)] = Self.macFacts + [
             ("Runtime", entry.record.runtimeVersion + (entry.runtime == nil ? " (" + tr("not installed") + ")" : "")),
             (tr("Status in Riftway"), entry.compatibility.status.rawValue),
             (tr("Profile"), entry.profile.map { "\($0.id), r\($0.revision)" } ?? tr("none")),
@@ -52,12 +58,35 @@ public struct ProblemReport: Sendable {
         if let version = game.installer?.version, !version.isEmpty { self.facts.append((tr("Game version"), version)) }
     }
 
+    /// Riftway itself, with no game: when the runtime does not download, an
+    /// installer fails or updates do not arrive.
+    public init(home: RiftwayHome = .standard, games: Int) {
+        let redaction = Redaction()
+        self.redaction = redaction
+        gameName = nil
+        problems = []
+        logLines = []
+        sessionLog = nil
+        let runtimes = home.installedRuntimes().map(\.version)
+        facts = (Self.macFacts + [
+            ("Runtimes", runtimes.isEmpty ? tr("none installed") : runtimes.joined(separator: ", ")),
+            (tr("Games"), "\(games)"),
+        ]).map { ($0.0, redaction.apply($0.1)) }
+    }
+
+    static var macFacts: [(String, String)] {
+        [("Riftway", Riftway.version),
+         ("Mac", "\(chip), \(ProcessInfo.processInfo.physicalMemory >> 30) GB"),
+         ("macOS", systemVersion)]
+    }
+
     /// The report as Markdown. `note` is the player's own description.
     public func markdown(note: String = "", logLimit: Int = .max) -> String {
         let note = note.trimmingCharacters(in: .whitespacesAndNewlines)
         var text = "### " + tr("What happened") + "\n\n" + (note.isEmpty ? "_" + tr("Not described") + "_" : note) + "\n\n"
         text += "### " + tr("Details") + "\n\n"
-        text += (([(tr("Game"), gameName)] + facts).map { "- **\($0.0):** \($0.1)" }).joined(separator: "\n") + "\n"
+        let details = (gameName.map { [(tr("Game"), $0)] } ?? []) + facts
+        text += details.map { "- **\($0.0):** \($0.1)" }.joined(separator: "\n") + "\n"
         if !problems.isEmpty {
             text += "\n### " + tr("What the log says") + "\n\n" + problems.map { "- " + $0.summary }.joined(separator: "\n") + "\n"
         }
@@ -73,14 +102,16 @@ public struct ProblemReport: Sendable {
     public func issueURL(note: String = "") -> URL {
         var limit = logLines.count
         while true {
-            let url = Self.url(title: "\(gameName): ", body: markdown(note: note, logLimit: limit))
+            let url = Self.url(title: title, body: markdown(note: note, logLimit: limit))
             if url.absoluteString.utf8.count <= Self.maximumURLLength { return url }
             if limit == 0 { break }
             limit = limit > 8 ? limit * 3 / 4 : limit - 1
         }
         // A very long description: it goes by the clipboard instead.
-        return Self.url(title: "\(gameName): ", body: tr("Paste the report here."))
+        return Self.url(title: title, body: tr("Paste the report here."))
     }
+
+    private var title: String { (gameName ?? "Riftway") + ": " }
 
     private static func url(title: String, body: String) -> URL {
         var parts = URLComponents(url: newIssue, resolvingAgainstBaseURL: false)!

@@ -128,6 +128,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updates.check(manual: true)
     }
 
+    @objc func reportProblem(_ sender: Any?) {
+        showMain()
+        library.reportsProblem = true
+    }
+
+    @objc func showLogs(_ sender: Any?) {
+        try? FileManager.default.createDirectory(at: Log.directory, withIntermediateDirectories: true)
+        NSWorkspace.shared.open(Log.directory)
+    }
+
     @objc func showAbout(_ sender: Any?) {
         NSApp.orderFrontStandardAboutPanel(options: [.credits: SystemRequirements.credits(runtime: library.runtimes.first?.runtime)])
         NSApp.activate()
@@ -163,6 +173,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         windowItem.submenu = windows
         main.addItem(windowItem)
         NSApp.windowsMenu = windows
+
+        let helpItem = NSMenuItem()
+        let help = NSMenu(title: tr("Ayuda"))
+        help.addItem(withTitle: tr("Reportar un problema…"), action: #selector(reportProblem(_:)), keyEquivalent: "")
+        help.addItem(withTitle: tr("Mostrar los logs de Riftway"), action: #selector(showLogs(_:)), keyEquivalent: "")
+        helpItem.submenu = help
+        main.addItem(helpItem)
+        NSApp.helpMenu = help
         return main
     }
 }

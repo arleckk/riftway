@@ -34,16 +34,24 @@ public struct SessionLog: Sendable, Equatable {
 
     /// The log's lines: all of them, or its start and its end.
     public func lines() -> [String] {
-        guard let handle = try? FileHandle(forReadingFrom: url) else { return [] }
+        let parts = parts()
+        return parts.start + parts.end
+    }
+
+    /// The log's start and, when it is too long to read whole, its end and
+    /// how many bytes were left out between them.
+    public func parts() -> (start: [String], omitted: UInt64, end: [String]) {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return ([], 0, []) }
         defer { try? handle.close() }
-        guard let size = try? handle.seekToEnd() else { return [] }
+        guard let size = try? handle.seekToEnd() else { return ([], 0, []) }
         func read(from offset: UInt64, count: Int) -> [String] {
             guard (try? handle.seek(toOffset: offset)) != nil, let data = try? handle.read(upToCount: count) else { return [] }
             return String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline).map(String.init)
         }
-        if size <= UInt64(Self.startBytes + Self.endBytes) { return read(from: 0, count: Int(size)) }
+        if size <= UInt64(Self.startBytes + Self.endBytes) { return (read(from: 0, count: Int(size)), 0, []) }
         // The cuts fall mid-line: those two pieces go.
-        return read(from: 0, count: Self.startBytes).dropLast() + read(from: size - UInt64(Self.endBytes), count: Self.endBytes).dropFirst()
+        return (Array(read(from: 0, count: Self.startBytes).dropLast()), size - UInt64(Self.startBytes + Self.endBytes),
+                Array(read(from: size - UInt64(Self.endBytes), count: Self.endBytes).dropFirst()))
     }
 
     public func problems() -> [SessionProblem] { Self.problems(in: lines()) }

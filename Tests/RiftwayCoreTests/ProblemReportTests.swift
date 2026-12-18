@@ -87,4 +87,61 @@ import Testing
         let long = report.issueURL(note: String(repeating: "ñ", count: 5000))
         #expect(long.absoluteString.utf8.count <= ProblemReport.maximumURLLength)
     }
+
+    @Test func aReportAboutRiftwayHasNoGame() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("riftway-general-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: home) }
+        let report = ProblemReport(home: RiftwayHome(root: home, bridges: home.appendingPathComponent("bridges")), games: 3)
+        let text = report.markdown(note: "The runtime did not download")
+        #expect(report.gameName == nil && report.sessionLog == nil)
+        #expect(text.contains("The runtime did not download") && text.contains("**Runtimes:**") && text.contains("**Games:** 3"))
+        #expect(!text.contains("**Game:**"))
+        #expect(report.issueURL().absoluteString.contains("title=Riftway%3A%20"))
+    }
+
+    @Test func theLogPackageHasTheWholeLogsWithoutPersonalData() throws {
+        let fm = FileManager.default
+        let home = fm.temporaryDirectory.appendingPathComponent("riftway-package-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: home) }
+        let root = home.appendingPathComponent("Bottles/g")
+        try fm.createDirectory(at: root.appendingPathComponent("logs"), withIntermediateDirectories: true)
+        let session = (0..<5000).map { "trace:mmdevapi:thing \($0) in \(NSHomeDirectory())/Games\n" }.joined()
+        try Data(session.utf8).write(to: root.appendingPathComponent("logs/session-a.log"))
+        let appLog = home.appendingPathComponent("riftway.log")
+        try Data("update: mail me at someone@example.com\n".utf8).write(to: appLog)
+        let entry = LibraryEntry(game: Game(id: "g", name: "G", primary: .executable(#"C:\Game.exe"#)), root: root, folder: root,
+                                 record: BottleRecord(name: "G", runtimeVersion: "rw-1", created: Date(), options: GameOptions()))
+        let report = ProblemReport(entry: entry)
+
+        let files = ReportBundle.files(report: report, note: "No sound", appLog: appLog)
+        #expect(files.map(\.name) == ["report.md", "riftway.log", "session-a.log"])
+        let log = try #require(files.last?.text)
+        // Every line, not only the errors.
+        #expect(log.contains("thing 0 ") && log.contains("thing 4999 "))
+        #expect(!log.contains(NSHomeDirectory()) && !files[1].text.contains("someone@example.com"))
+
+        let zip = home.appendingPathComponent(ReportBundle.suggestedName())
+        try ReportBundle.write(report: report, note: "No sound", to: zip, appLog: appLog)
+        let out = home.appendingPathComponent("out")
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        process.arguments = ["-x", "-k", zip.path, out.path]
+        try process.run()
+        process.waitUntilExit()
+        let folder = out.appendingPathComponent(zip.deletingPathExtension().lastPathComponent)
+        #expect(Set(try fm.contentsOfDirectory(atPath: folder.path)) == ["report.md", "riftway.log", "session-a.log"])
+        #expect(try String(contentsOf: folder.appendingPathComponent("report.md"), encoding: .utf8).contains("No sound"))
+    }
+
+    @Test func aLongLogKeepsItsStartAndItsEnd() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("riftway-long-\(UUID().uuidString).log")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let line = String(repeating: "x", count: 99) + "\n"
+        var data = Data("first line\n".utf8)
+        data.append(Data(String(repeating: line, count: 80_000).utf8))
+        data.append(Data("last line\n".utf8))
+        try data.write(to: file)
+        let text = ReportBundle.text(of: SessionLog(url: file), redaction: Redaction(names: [], schemes: []))
+        #expect(text.hasPrefix("first line") && text.hasSuffix("last line\n") && text.contains("of the log left out here"))
+    }
 }

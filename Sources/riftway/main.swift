@@ -82,9 +82,12 @@ Library (~/Library/Application Support/Riftway, or $RIFTWAY_HOME):
       bottle), or back to the one drawn from its icon.
   riftway diagnostics <game> on|off
       Diagnostic mode: Wine's errors and DLL loads in the bottle's logs/session-*.log.
-  riftway report <game>
+  riftway report [<game>] [--output <file.zip>]
       What "Report a problem" shares: the Mac, the game's settings, and the last
-      log's errors and known causes, without personal data. It sends nothing.
+      log's errors and known causes, without personal data. With no game, about
+      Riftway itself (runtimes, updates). --output saves the log package: the
+      report, Riftway's log and the game's last session log, also without
+      personal data. It sends nothing.
   riftway fps <game> <frames per second>|off
       Pace the game with Metal (DXMT's d3d11.preferredMaxFrameRate); a Steam game's limit
       is for its programs (from its profile). Best a divisor of the display's refresh rate.
@@ -900,7 +903,16 @@ do {
             print("Cover: \(CoverArt.url(in: entry.folder).path)")
         }
     case "report":
-        print(ProblemReport(entry: try findGame(Library(), options.positional.first)).markdown())
+        let library = Library()
+        let report = options.positional.isEmpty ? ProblemReport(games: library.entries().count)
+            : ProblemReport(entry: try findGame(library, options.positional.first))
+        if let output = options.one("--output") {
+            let url = URL(fileURLWithPath: output).standardizedFileURL
+            try ReportBundle.write(report: report, note: "", to: url)
+            print(url.path)
+        } else {
+            print(report.markdown())
+        }
     case "diagnostics", "program-dll", "d3d11", "fps", "hud":
         let library = Library()
         let entry = try findGame(library, options.positional.first)

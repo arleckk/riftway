@@ -1,6 +1,7 @@
 import AppKit
 import RiftwayCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// How a game's last session ended, when it looks like it did not work.
 struct SessionTrouble: Equatable {
@@ -52,23 +53,54 @@ struct TroubleNotice: View {
     }
 }
 
-/// The report, to read before it goes anywhere (PRD-04 R3.2).
+/// The report, to read before it goes anywhere (PRD-04 R3.2), about a game
+/// or, from the Help menu, about Riftway itself or any game. Besides the
+/// issue, it saves a package with the whole logs for a chat or an issue.
 struct ProblemReportView: View {
-    let entry: LibraryEntry
+    /// The game's page: the report is about it alone.
+    private let entry: LibraryEntry?
+    /// From the Help menu: the games it can be about, besides Riftway.
+    private let choices: [LibraryEntry]
     @Environment(\.dismiss) private var dismiss
+    /// The game it is about, by id; nil for Riftway itself.
+    @State private var subject: String?
+    /// Which subject `report` was made for, once made.
+    @State private var made: String??
     @State private var report: ProblemReport?
     @State private var note = ""
     @State private var copied = false
+    @State private var saving = false
+    @State private var saveProblem: String?
 
     /// `report` is given only to draw the sheet; otherwise it is made when it opens.
     init(entry: LibraryEntry, report: ProblemReport? = nil) {
         self.entry = entry
+        choices = []
+        _subject = State(initialValue: entry.id)
         _report = State(initialValue: report)
+        _made = State(initialValue: report == nil ? nil : .some(entry.id))
     }
+
+    init(choices: [LibraryEntry], report: ProblemReport? = nil) {
+        entry = nil
+        self.choices = choices
+        _report = State(initialValue: report)
+        _made = State(initialValue: report == nil ? nil : .some(nil))
+    }
+
+    private var games: [LibraryEntry] { entry.map { [$0] } ?? choices }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Reportar un problema con \(entry.game.name)").font(.title3.weight(.semibold))
+            if let entry {
+                Text("Reportar un problema con \(entry.game.name)").font(.title3.weight(.semibold))
+            } else {
+                Text("Reportar un problema").font(.title3.weight(.semibold))
+                Picker("Sobre", selection: $subject) {
+                    Text("Riftway en general (runtime, instalación, actualizaciones)").tag(String?.none)
+                    ForEach(choices) { game in Text(game.game.name).tag(Optional(game.id)) }
+                }
+            }
             Text("¿Qué pasó, y qué esperabas?").font(.callout.weight(.medium))
             TextEditor(text: $note)
                 .font(.body).scrollContentBackground(.hidden).padding(6)
@@ -88,10 +120,24 @@ struct ProblemReportView: View {
             }
             .frame(height: 250)
             .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.card))
-            Text("Riftway quita tu nombre, rutas, correos, enlaces y claves, pero revísalo antes de continuar: los issues de GitHub son públicos. GitHub te pide una cuenta, y nada se publica hasta que tú lo confirmes ahí.")
+            Text(subject == nil ? "El paquete de logs lleva este reporte y el log de Riftway. Adjúntalo al issue o arrástralo al chat donde nos escribes."
+                                : "El paquete de logs lleva este reporte, el log de Riftway y el último log completo del juego. Adjúntalo al issue o arrástralo al chat donde nos escribes.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text("Riftway quita tu nombre, rutas, correos, enlaces y claves del reporte y de los logs, pero revísalos antes de compartirlos: los issues de GitHub son públicos. Nada se envía solo; GitHub te pide una cuenta y nada se publica hasta que tú lo confirmes ahí.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if let saveProblem {
+                Label(saveProblem, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
+            }
             HStack {
                 Button(copied ? "Copiado" : "Copiar reporte", action: copy)
+                Button(action: save) {
+                    if saving {
+                        HStack(spacing: 6) { ProgressView().controlSize(.small); Text("Preparando…") }
+                    } else {
+                        Text("Guardar paquete de logs…")
+                    }
+                }
+                .disabled(saving)
                 Spacer()
                 Button("Cerrar") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Continuar en GitHub…") {
@@ -106,11 +152,17 @@ struct ProblemReportView: View {
             .disabled(report == nil)
         }
         .padding(22)
-        .frame(width: 560)
-        .task {
-            guard report == nil else { return }
-            let entry = entry
-            report = await Task.detached { ProblemReport(entry: entry) }.value
+        .frame(width: 620)
+        .task(id: subject) {
+            guard made != .some(subject) else { return }
+            report = nil
+            let chosen = games.first { $0.id == subject }, count = choices.count
+            let made = await Task.detached { chosen.map { ProblemReport(entry: $0) } ?? ProblemReport(games: count) }.value
+            // Another choice may have come meanwhile.
+            guard chosen?.id == subject else { return }
+            report = made
+            self.made = .some(subject)
+            copied = false
         }
         .onChange(of: note) { copied = false }
     }
@@ -120,5 +172,26 @@ struct ProblemReportView: View {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(report.markdown(note: note), forType: .string)
         copied = true
+    }
+
+    private func save() {
+        guard let report else { return }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = ReportBundle.suggestedName()
+        panel.allowedContentTypes = [.zip]
+        panel.message = tr("Guarda el paquete de logs para adjuntarlo a un issue o mandarlo por chat.")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        saving = true
+        saveProblem = nil
+        let note = note
+        Task {
+            do {
+                try await Task.detached { try ReportBundle.write(report: report, note: note, to: url) }.value
+                NSWorkspace.shared.activateFileViewerSelecting([url])
+            } catch {
+                saveProblem = tr("No se pudo guardar el paquete: \(String(describing: error))")
+            }
+            saving = false
+        }
     }
 }

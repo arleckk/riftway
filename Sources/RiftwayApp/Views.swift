@@ -91,6 +91,9 @@ struct LibraryView: View {
         .sheet(item: $library.job) { job in
             InstallView(job: job, library: library)
         }
+        .sheet(isPresented: $library.reportsProblem) {
+            ProblemReportView(choices: library.entries)
+        }
         .sheet(isPresented: $updates.showsSheet) {
             UpdateView(updates: updates, library: library)
         }
