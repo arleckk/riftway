@@ -44,6 +44,9 @@ final class UpdateModel {
     @ObservationIgnored private var timer: Timer?
     /// The swap is under way: quitting must not start another.
     @ObservationIgnored private var isApplying = false
+    /// A runtime download asked for before the feed was read: it starts when
+    /// the check ends.
+    @ObservationIgnored private var runtimeWanted: (() -> Void)?
 
     /// Checks run only when a release location is configured; the player can
     /// turn automatic checks off (the only connections Riftway makes, R9).
@@ -101,6 +104,15 @@ final class UpdateModel {
                 self.manifest = manifest
                 let count = try await Task.detached { try updater.install(profiles: manifest.profiles) }.value
                 log.write("update: feed of \(manifest.generated), \(count) profiles" + (manifest.app.map { ", app \($0.version)" } ?? ""))
+                if let done = runtimeWanted {
+                    runtimeWanted = nil
+                    if let release = newRuntimes.first {
+                        installRuntime(release, then: done)
+                    } else {
+                        phase = .failed(tr("No hay un runtime nuevo para esta Mac en las versiones publicadas."))
+                    }
+                    return
+                }
                 if newApp != nil || !newRuntimes.isEmpty {
                     phase = .available
                     let silent = newApp == nil || (installsAutomatically && Updater.canReplaceApp)
@@ -110,10 +122,12 @@ final class UpdateModel {
                     phase = .upToDate
                 }
             } catch Updater.Failure.download(_, status: 404) {
+                runtimeWanted = nil
                 // The feed's address has no release yet.
                 log.write("update: no release published yet")
                 phase = .failed(tr("Todavía no hay versiones publicadas."))
             } catch {
+                runtimeWanted = nil
                 log.write("update: check failed: \(error)")
                 phase = .failed("\(error)")
             }
@@ -233,6 +247,31 @@ final class UpdateModel {
                 phase = .failed("\(error)")
             }
         }
+    }
+
+    /// The library's and the Runtimes page's button when there is no runtime:
+    /// downloads the newest one, reading the feed first if it was not read
+    /// (or the automatic check was turned off). Progress shows in the sheet.
+    func downloadRuntime(then done: @escaping () -> Void) {
+        showsSheet = true
+        if case .installing = phase { return }
+        if phase != .checking, let release = newRuntimes.first {
+            installRuntime(release, then: done)
+            return
+        }
+        runtimeWanted = done
+        check(manual: true)
+    }
+
+    /// "Descargar runtime", with its size once the feed was read.
+    var downloadRuntimeTitle: String {
+        guard let release = newRuntimes.first else { return tr("Descargar runtime") }
+        return tr("Descargar runtime (\(release.download.size.formatted(.byteCount(style: .file))))")
+    }
+
+    var isInstallingRuntime: Bool {
+        if case .installing(.runtime, _, _) = phase { return true }
+        return false
     }
 
     func installRuntime(_ release: ReleaseManifest.RuntimeRelease, then done: @escaping () -> Void) {

@@ -58,8 +58,11 @@
 "Buscar" = "Search";
 "Riftway %@ ya se descargó y se instala al salir de Riftway." = "Riftway %@ is downloaded and installs when you quit Riftway.";
 "Los juegos de Windows necesitan Rosetta 2. Instálalo desde Terminal con: softwareupdate --install-rosetta" = "Windows games need Rosetta 2. Install it from Terminal with: softwareupdate --install-rosetta";
-"Falta el runtime de Windows. Mientras no haya descargas, elige un runtime compilado." = "The Windows runtime is missing. Until there are downloads, choose a runtime you built.";
-"Elegir runtime…" = "Choose Runtime…";
+"Falta el runtime de Windows. Riftway lo descarga una vez y lo usan todos tus juegos." = "The Windows runtime is missing. Riftway downloads it once and all your games use it.";
+"Descargar runtime" = "Download Runtime";
+"Descargar runtime (%@)" = "Download Runtime (%@)";
+"Elegir carpeta…" = "Choose Folder…";
+"No hay un runtime nuevo para esta Mac en las versiones publicadas." = "The published releases have no new runtime for this Mac.";
 "%@ no está conectado. Conéctalo para jugar %@." = "%@ is not connected. Connect it to play %@.";
 "Instalar juego" = "Install Game";
 "Instala un juego desde su instalador de Windows (⌘O)" = "Install a game from its Windows installer (⌘O)";
@@ -370,7 +373,7 @@
 "Instalación terminada" = "Installation finished";
 "Paso %lld de %lld: %@%@" = "Step %lld of %lld: %@%@";
 ", falló" = ", failed";
-"Primero instala un runtime (menú Archivo › Instalar runtime…)." = "Install a runtime first (File › Install Runtime…).";
+"Primero descarga el runtime de Windows (botón Descargar runtime en la biblioteca)." = "Download the Windows runtime first (the Download Runtime button in the library).";
 "%@ no está conectado. Conéctalo, o cambia dónde se instalan los juegos en Ajustes." = "%@ is not connected. Connect it, or change where games are installed in Settings.";
 "Detuviste la instalación." = "You stopped the installation.";
 "El juego se agregó, pero su app puente falló: %@" = "The game was added, but its bridge app failed: %@";

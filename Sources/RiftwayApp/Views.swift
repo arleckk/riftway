@@ -170,7 +170,7 @@ struct LibraryView: View {
         case .library: LibraryPage(model: model, library: library, updates: updates, search: $search, isTargeted: isTargeted, pad: pad, open: open)
         case .playing: PlayingPage(library: library, pad: pad, open: open)
         case .launchers: LaunchersPage(model: model, library: library)
-        case .runtimes: RuntimesPage(library: library)
+        case .runtimes: RuntimesPage(library: library, updates: updates)
         }
     }
 }
@@ -272,8 +272,10 @@ private struct LibraryPage: View {
                                text: tr("Los juegos de Windows necesitan Rosetta 2. Instálalo desde Terminal con: softwareupdate --install-rosetta"))
                 }
                 if library.runtimes.isEmpty {
-                    PageNotice(symbol: "shippingbox", text: tr("Falta el runtime de Windows. Mientras no haya descargas, elige un runtime compilado."),
-                               action: (tr("Elegir runtime…"), { library.chooseRuntime() }))
+                    PageNotice(symbol: "shippingbox", text: tr("Falta el runtime de Windows. Riftway lo descarga una vez y lo usan todos tus juegos."),
+                               action: (updates.downloadRuntimeTitle, { updates.downloadRuntime { library.reload() } }),
+                               secondary: (tr("Elegir carpeta…"), { library.chooseRuntime() }),
+                               isBusy: updates.isInstallingRuntime)
                 }
                 ForEach(library.disconnected, id: \.path) { folder in
                     let names = folder.games.values.sorted().joined(separator: ", ")
@@ -331,6 +333,7 @@ private struct PlayingPage: View {
 
 private struct RuntimesPage: View {
     @Bindable var library: LibraryModel
+    let updates: UpdateModel
 
     var body: some View {
         Group {
@@ -340,7 +343,9 @@ private struct RuntimesPage: View {
                 } description: {
                     Text("El runtime es el Windows de Riftway: Wine, DXMT y los decodificadores de video.")
                 } actions: {
-                    Button("Instalar runtime…") { library.chooseRuntime() }
+                    Button(updates.downloadRuntimeTitle) { updates.downloadRuntime { library.reload() } }
+                        .buttonStyle(.borderedProminent).disabled(updates.isInstallingRuntime)
+                    Button("Elegir carpeta…") { library.chooseRuntime() }
                 }
             } else {
                 List {
@@ -406,13 +411,19 @@ private struct PageNotice: View {
     let symbol: String
     let text: String
     var action: (String, () -> Void)?
+    var secondary: (String, () -> Void)?
+    var isBusy = false
 
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: symbol).foregroundStyle(Theme.playable)
             Text(text).font(.callout).textSelection(.enabled)
             Spacer()
-            if let action { Button(action.0, action: action.1) }
+            if let secondary { Button(secondary.0, action: secondary.1) }
+            if let action {
+                if secondary == nil { Button(action.0, action: action.1).disabled(isBusy) }
+                else { Button(action.0, action: action.1).buttonStyle(.borderedProminent).disabled(isBusy) }
+            }
         }
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.playable.opacity(0.12)))

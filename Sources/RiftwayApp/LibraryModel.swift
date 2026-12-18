@@ -417,7 +417,7 @@ final class LibraryModel {
 
     func install(_ report: InstallerReport, profile: GameProfile?) {
         guard let runtime = runtimes.first else {
-            problem = tr("Primero instala un runtime (menú Archivo › Instalar runtime…).")
+            problem = tr("Primero descarga el runtime de Windows (botón Descargar runtime en la biblioteca).")
             return
         }
         guard !library.home.installFolderIsMissing else {
