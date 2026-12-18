@@ -19,7 +19,7 @@ motor común más **perfiles declarativos por juego** ([`profiles/`](profiles)).
 | | |
 |---|---|
 | Hardware probado | Mac con Apple Silicon (M3 Max), macOS 26.6 |
-| Releases | [0.1.3](https://github.com/arleckk/riftway/releases/latest), de prueba, con el runtime `rw-0.1.16`; también se compila desde el código |
+| Releases | [0.1.4](https://github.com/arleckk/riftway/releases/latest), de prueba, con el runtime `rw-0.1.16`; también se compila desde el código |
 | Firma | Ad hoc (sin Developer ID ni notarización): la primera vez, macOS lo bloquea; ábrelo desde Configuración del Sistema › Privacidad y seguridad › "Abrir de todos modos" |
 | Hitos | M0, M1, M3 y M6 hechos; M2, M4 y M5 a medias ([plan](docs/PLAN.md#hitos)) |
 
@@ -37,6 +37,9 @@ medias o nada.
 
 ¿Probaste otro? En su página, Compatibilidad › Reportar un problema arma el issue con los
 datos de tu Mac y los errores del último log, sin datos personales; lo revisas antes de publicarlo.
+Para lo que no es de un juego (el runtime, instalar, actualizar), usa Ayuda › Reportar un problema.
+"Guardar paquete de logs…" guarda un .zip con el reporte y los logs completos, también sin datos
+personales, para adjuntarlo al issue o mandarlo por chat.
 
 ### Lo que hay
 
@@ -76,7 +79,7 @@ scripts/build-app.sh          # arma build/Riftway.app (firma ad hoc)
 open build/Riftway.app
 ```
 
-La app necesita un runtime de Wine: la app ofrece descargar el publicado con cada release.
+La app necesita un runtime de Wine: si no tiene uno, la biblioteca ofrece descargar el publicado con cada release.
 También se compila con la receta de [`runtime/`](runtime) siguiendo [docs/RUNTIME-BUILD.md](docs/RUNTIME-BUILD.md) (Wine, DXMT y
 sus dependencias, desde fuentes fijadas) y se instala desde la app (Archivo › Instalar
 runtime…) o con `riftway runtime-install <carpeta>`.
