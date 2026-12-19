@@ -263,7 +263,9 @@ private struct SummaryTab: View {
                      detail: options.gameMode.isEmpty ? nil : options.gameMode.joined(separator: ", ")),
                 controlFact(layout),
                 Fact(label: "Runtime", value: entry.record.runtimeVersion,
-                     detail: entry.runtime == nil ? tr("No está instalado") : nil),
+                     detail: entry.runtime == nil ? tr("No está instalado")
+                        : library.runtimes.first.flatMap { $0.version == entry.record.runtimeVersion ? nil
+                            : tr("Hay uno más reciente; se cambia en Avanzado") }),
                 Fact(label: tr("Modo diagnóstico"), value: options.diagnostics ? tr("Encendido") : tr("Apagado"),
                      detail: options.diagnostics ? tr("Cada sesión deja un log") : nil),
             ])
@@ -449,6 +451,34 @@ private struct AdvancedTab: View {
         }
     }
 
+    /// The bottle's runtime, among those installed (newest first).
+    @ViewBuilder private var runtimePicker: some View {
+        let current = entry.record.runtimeVersion
+        let installed = library.runtimes.map(\.version)
+        let newest = installed.first
+        let busy = library.changingRuntime.contains(entry.root)
+        Picker("Runtime", selection: Binding(get: { current }, set: { library.setRuntime(entry, $0) })) {
+            ForEach(installed, id: \.self) { version in
+                Text(version == newest ? tr("\(version) (el más reciente)") : version).tag(version)
+            }
+            if !installed.contains(current) {
+                Text(tr("\(current) (no está instalado)")).tag(current)
+            }
+        }
+        .fixedSize()
+        .disabled(busy || library.running.contains(entry.id) || installed.isEmpty)
+        Group {
+            if busy {
+                Text("Cambiando el runtime…")
+            } else if let newest, newest != current {
+                Text("Hay uno más reciente: \(newest). Cámbialo con el juego cerrado; la primera vez que abra después tarda un poco más.")
+            } else {
+                Text("El runtime es el Windows de Riftway: Wine, DXMT y los decodificadores de video.")
+            }
+        }
+        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+
     /// A DPI as Windows names its scaling: 96 is 100 %.
     private static func scale(_ dpi: Int) -> String { "\(dpi * 100 / 96) %" }
 
@@ -469,6 +499,7 @@ private struct AdvancedTab: View {
             Block(title: tr("Ejecución")) {
                 Toggle("Modo diagnóstico: cada sesión deja un log de Wine", isOn: Binding(
                     get: { entry.record.options.diagnostics }, set: { library.setDiagnostics(entry, $0) }))
+                runtimePicker
                 Picker("Direct3D 11", selection: Binding(
                     get: { entry.record.options.direct3D11 }, set: { library.setDirect3D11(entry, $0) })) {
                     Text("Lo que diga el perfil").tag(Direct3D11?.none)

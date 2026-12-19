@@ -34,6 +34,7 @@
 "%@ is not connected; connect it or choose where new games go (riftway locations default)" = "%@ no está conectado; conéctalo o elige en Ajustes dónde van los juegos nuevos";
 "%@ is not a Riftway runtime (bin/wine and runtime.json are needed)" = "%@ no es un runtime de Riftway (hacen falta bin/wine y runtime.json)";
 "Runtime %@ is already installed" = "El runtime %@ ya está instalado";
+"Runtime %@ is not installed" = "El runtime %@ no está instalado";
 "The runtime's loader is not a 64-bit Mach-O file" = "El cargador del runtime no es un archivo Mach-O de 64 bits";
 "The runtime's loader has no embedded Info.plist" = "El cargador del runtime no trae un Info.plist";
 "The runtime's loader has no LC_UUID" = "El cargador del runtime no tiene LC_UUID";

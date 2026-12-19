@@ -170,6 +170,10 @@ def smoke(version):
     run(mingw / 'i686-w64-mingw32-clang', '-O2', '-Wall', ROOT / 'runtime/probes/wow64_probe.c', '-o', probes / 'wow64_probe.exe')
     run(mingw / 'x86_64-w64-mingw32-clang', '-O2', '-Wall', '-municode', ROOT / 'runtime/probes/media_probe.c',
         '-lmfplat', '-lmfreadwrite', '-lmfuuid', '-lole32', '-o', probes / 'media_probe.exe')
+    run(mingw / 'x86_64-w64-mingw32-clang', '-O2', '-Wall', '-municode', ROOT / 'runtime/probes/filedialog_probe.c',
+        '-lole32', '-luuid', '-o', probes / 'filedialog_probe.exe')
+    run(mingw / 'i686-w64-mingw32-clang', '-O2', '-Wall', ROOT / 'runtime/probes/ofn_probe.c',
+        '-lcomdlg32', '-o', probes / 'ofn_probe.exe')
     run('swift', 'build', '--product', 'riftway', cwd=ROOT)
     cli = ROOT / '.build/debug/riftway'
     bottle = WORK / 'test-bottles' / ('smoke-' + version)
@@ -177,7 +181,7 @@ def smoke(version):
         shutil.rmtree(bottle)
     run(cli, 'bottle-create', '--runtime', runtime, '--at', bottle, '--name', 'Smoke ' + version)
     (bottle / 'prefix/drive_c/probes').mkdir()
-    for exe in ('d3d11_probe.exe', 'wow64_probe.exe', 'media_probe.exe'):
+    for exe in ('d3d11_probe.exe', 'wow64_probe.exe', 'media_probe.exe', 'filedialog_probe.exe', 'ofn_probe.exe'):
         shutil.copy2(probes / exe, bottle / 'prefix/drive_c/probes' / exe)
     # 2 s of 0xCC6633 in H.264 (Main) with a 440 Hz AAC tone, 320x240.
     shutil.copy2(ROOT / 'runtime/probes/clip.mp4', bottle / 'prefix/drive_c/probes/clip.mp4')
@@ -194,9 +198,25 @@ def smoke(version):
     for name, args in (('wow64_probe', []), ('d3d11_probe', []), ('media_probe', ['C:\\probes\\clip.mp4'])):
         code, out = wine('C:\\probes\\' + name + '.exe', *args)
         results[name] = json.loads(out.splitlines()[-1]) if code == 0 and out else {'exit': code, 'output': out}
+    # The Mac's open panel (wine-mac-file-panel.patch): RIFTWAY_MAC_FILE_DIALOG_TEST stands in for
+    # the user's choice; a file outside the bottle's drives arrives through %USERPROFILE%\Mac Files.
+    outside = bottle / 'outside'
+    outside.mkdir()
+    (outside / 'backup.nox').write_text('NOXBACKUP')
+    (outside / 'notes.txt').write_text('notes')
+    for name, probe, chosen in (('file_panel', 'filedialog_probe.exe', [outside / 'backup.nox']),
+                                ('file_panel_old_multiple', 'ofn_probe.exe a multi',
+                                 [outside / 'backup.nox', outside / 'notes.txt'])):
+        code, out = wine('cmd.exe', '/c', 'set RIFTWAY_MAC_FILE_DIALOG_TEST=' + '^|'.join(map(str, chosen))
+                         + '&& C:\\probes\\' + probe)
+        results[name] = json.loads(out.splitlines()[-1]) if code == 0 and out else {'exit': code, 'output': out}
+    panel = results['file_panel'].get('items') or [{}]
+    old = results['file_panel_old_multiple']
+    panel_ok = (panel[0].get('path') == 'C:\\users\\crossover\\Mac Files\\backup.nox' and panel[0].get('head') == 'NOXBACKU'
+                and old.get('ok') == 1 and old.get('file') == ['C:\\users\\crossover\\Mac Files', 'backup.nox', 'notes.txt'])
     print(json.dumps(results, indent=2))
     ok = ('Windows' in ver and results['z_drive_removed'] and results['wow64_probe'].get('wow64') is True
-          and results['d3d11_probe'].get('ok') is True and results['media_probe'].get('ok') is True)
+          and results['d3d11_probe'].get('ok') is True and results['media_probe'].get('ok') is True and panel_ok)
     (bottle / 'smoke.json').write_text(json.dumps(results, indent=2) + '\n')
     raise SystemExit(0 if ok else 'Smoke test failed')
 

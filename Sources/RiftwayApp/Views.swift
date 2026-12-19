@@ -368,7 +368,7 @@ private struct RuntimesPage: View {
                                        games: library.entries.filter { $0.record.runtimeVersion == installed.version }.map(\.game.name))
                         }
                     } footer: {
-                        Text("Cada juego usa el runtime con el que se instaló o al que lo cambiaste; los juegos nuevos usan el más reciente.")
+                        Text("Cada juego usa el runtime con el que se instaló o al que lo cambiaste en su página, en Avanzado; los juegos nuevos usan el más reciente.")
                             .foregroundStyle(.secondary)
                     }
                 }

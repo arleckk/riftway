@@ -239,6 +239,23 @@ tengan alguna. `rw-0.1.4-spike` se desinstaló; ninguna botella lo usaba.
    proceso cuál cursor del sistema es y pone el propio. Un cursor con imagen propia se ve como
    flecha.
 
+   **El panel "Abrir" de la Mac (`rw-0.1.17`, 2026-12-19).** Las botellas no tienen `Z:`, así
+   que el explorador de Wine no llega a los archivos del usuario: un tester no pudo elegir el
+   respaldo de su juego en el launcher de OPD. `runtime/patches/wine-mac-file-panel.patch` hace
+   que `IFileOpenDialog` y `GetOpenFileName` (A y W, 32 y 64 bits) muestren el `NSOpenPanel` de
+   macOS (`winemac.drv` exporta `__wine_macdrv_file_panel`; el panel corre en el hilo de Cocoa y
+   el hilo de Windows sigue atendiendo sus mensajes con el dueño deshabilitado, como bajo un
+   diálogo modal). Un archivo de fuera de las unidades de la botella llega al programa como un
+   enlace simbólico en `%USERPROFILE%\Mac Files`: el programa ve solo lo que se eligió. Siguen
+   con el diálogo de Wine: los diálogos con controles propios (`IFileDialogCustomize`) o con
+   gancho o plantilla (`OFN_ENABLEHOOK`, `OFN_ENABLETEMPLATE*`), los de guardar y los de
+   elegir carpeta de `SHBrowseForFolder`. `RIFTWAY_MAC_FILE_DIALOG=0` lo apaga;
+   `RIFTWAY_MAC_FILE_DIALOG_TEST` (rutas POSIX separadas por `|`) sustituye al panel en las
+   pruebas. Un proceso que todavía no tiene ventana no es una app de primer plano, y el panel,
+   que tiene que activarlo, se cerraba solo (`_CPSSetFrontProcessWithOptions … appIsDaemon`):
+   el parche lo pasa a primer plano antes de mostrarlo. Probado en el launcher de OPD con
+   clics reales y con programas de prueba (uno, varios, carpeta, búfer chico, cancelar).
+
 ---
 
 ## 1. Entradas fijadas y herramientas

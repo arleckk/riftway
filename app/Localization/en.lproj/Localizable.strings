@@ -70,7 +70,7 @@
 "Los juegos que abras desde Riftway o desde su sitio aparecen aquí." = "Games you open from Riftway or from their site appear here.";
 "Sin runtimes" = "No Runtimes";
 "El runtime es el Windows de Riftway: Wine, DXMT y los decodificadores de video." = "The runtime is Riftway's Windows: Wine, DXMT and the video decoders.";
-"Cada juego usa el runtime con el que se instaló o al que lo cambiaste; los juegos nuevos usan el más reciente." = "Each game uses the runtime it was installed with, or the one you switched it to; new games use the latest.";
+"Cada juego usa el runtime con el que se instaló o al que lo cambiaste en su página, en Avanzado; los juegos nuevos usan el más reciente." = "Each game uses the runtime it was installed with, or the one you switched it to on its page, in Advanced; new games use the latest.";
 "Instalar runtime" = "Install Runtime";
 "Instala un runtime compilado" = "Install a runtime you built";
 "Para juegos nuevos" = "For new games";
@@ -542,3 +542,10 @@
 "Continuar en GitHub…" = "Continue on GitHub…";
 "Todavía no hay un log de %@" = "There is no log of %@ yet";
 "Riftway solo guarda lo que dice Wine cuando el juego se abre con diagnóstico. Ábrelo así, llega a donde falla, ciérralo y vuelve a Reportar un problema: el paquete lo llevará." = "Riftway only keeps what Wine says when the game is opened with diagnostics. Open it that way, get to where it fails, close it and come back to Report a Problem: the package will carry it.";
+"%@ (el más reciente)" = "%@ (newest)";
+"%@ (no está instalado)" = "%@ (not installed)";
+"Cambiando el runtime…" = "Changing the runtime…";
+"Hay uno más reciente: %@. Cámbialo con el juego cerrado; la primera vez que abra después tarda un poco más." = "There is a newer one: %@. Change it with the game closed; the first start after that takes a little longer.";
+"Cierra el juego antes de cambiar su runtime." = "Close the game before changing its runtime.";
+"Hay uno más reciente; se cambia en Avanzado" = "There is a newer one; change it in Advanced";
+"Runtime" = "Runtime";

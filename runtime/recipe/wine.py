@@ -78,6 +78,9 @@ RIFTWAY_PATCHES = [
     # The cursor of a child window of another process: the pointer vanished over
     # WebView2 launchers (the owner cannot read the other process' handle).
     ('wine-cursor-other-process.patch', '1913e106477de11e697ab7fe2a6e667cb771b5c13f61030e769a7e5284821806'),
+    # The Mac's open panel for Windows file dialogs (IFileOpenDialog, GetOpenFileName): a file
+    # outside the bottle's drives reaches the program as a link in %USERPROFILE%\Mac Files.
+    ('wine-mac-file-panel.patch', 'ed448acadd83de5d4ac9d958b894d27842c156770b84e76496e77644f53d8494'),
 ]
 # A string each patch adds, checked in the patched tree: a patch that silently did not
 # apply fails the build instead of shipping without it.
@@ -99,6 +102,7 @@ APPLIED = {
     'wine-dcomp.patch': ('dlls/dcomp/compose.c', 'IRiftwayCompositionSwapChain'),
     'wine-shm-surface-flush-lock.patch': ('dlls/win32u/dce.c', 'user_lock_is_held()'),
     'wine-cursor-other-process.patch': ('dlls/win32u/cursoricon.c', 'get_local_cursor( window, handle )'),
+    'wine-mac-file-panel.patch': ('dlls/comdlg32/filedlg.c', 'mac_panel_open(info)'),
 }
 BUILD_PATH = '/build/riftway'
 # PE modules carry this date instead of the build's (runtime/sources.lock.json).

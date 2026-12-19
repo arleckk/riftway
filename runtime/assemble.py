@@ -58,6 +58,10 @@ PATCH_MARKERS = [
     ('lib/wine/i386-windows/dcomp.dll', 'does not tell when it presents'),            # wine-dcomp (Riftway)
     ('lib/wine/x86_64-unix/win32u.so', 'USER lock held, leaving'),   # wine-shm-surface-flush-lock (Riftway)
     ('lib/wine/x86_64-unix/win32u.so', 'of another process, window'),   # wine-cursor-other-process (Riftway)
+    ('lib/wine/x86_64-windows/comdlg32.dll', '__wine_macdrv_file_panel'),   # wine-mac-file-panel (Riftway)
+    ('lib/wine/i386-windows/comdlg32.dll', '__wine_macdrv_file_panel'),     # wine-mac-file-panel (Riftway)
+    ('lib/wine/x86_64-windows/winemac.drv', '__wine_macdrv_file_panel'),    # wine-mac-file-panel (Riftway)
+    ('lib/wine/x86_64-unix/winemac.so', 'UniformTypeIdentifiers'),          # wine-mac-file-panel (Riftway)
     ('lib/wine/x86_64-windows/dxgi.dll', 'only Direct3D 11 devices are supported'),   # dxmt-composition-swapchain (Riftway)
 ]
 PROOFS = ['wine-build-proof.json', 'dxmt-build-proof.json', 'native-build-proof.json', 'media-build-proof.json',

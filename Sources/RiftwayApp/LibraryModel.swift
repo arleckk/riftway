@@ -32,6 +32,8 @@ final class InstallJob: Identifiable {
 final class LibraryModel {
     private(set) var entries: [LibraryEntry] = []
     private(set) var runtimes: [RiftwayHome.InstalledRuntime] = []
+    /// Bottles being moved to another runtime (settings and bridges rewritten).
+    private(set) var changingRuntime: Set<URL> = []
     /// Help › Report a Problem: the report sheet about Riftway or any game.
     var reportsProblem = false
     /// Games whose bottle has programs open, however they were started (the
@@ -638,6 +640,35 @@ final class LibraryModel {
             } catch {
                 problem = "\(error)"
             }
+            reload()
+        }
+    }
+
+    /// Moves the game's bottle to another installed runtime, then writes its
+    /// settings (they name the runtime) and its bridges with it. The bottle
+    /// must be closed: one runtime's Wine server cannot serve another's programs.
+    func setRuntime(_ entry: LibraryEntry, _ version: String) {
+        guard version != entry.record.runtimeVersion else { return }
+        guard !WineServer.isRunning(prefix: entry.root.appendingPathComponent("prefix")) else {
+            problem = tr("Cierra el juego antes de cambiar su runtime.")
+            return
+        }
+        let library = library
+        let shim = shimBinary
+        let previous = entry.record.runtimeVersion
+        changingRuntime.insert(entry.root)
+        Task {
+            do {
+                try await Task.detached {
+                    let moved = try library.move(entry, toRuntime: version)
+                    try moved.setup?.applySettings()
+                    try Self.rebuildBridges(in: entry.root, library: library, shim: shim)
+                }.value
+                log.write("app: \(entry.game.name) moved from runtime \(previous) to \(version)")
+            } catch {
+                problem = "\(error)"
+            }
+            changingRuntime.remove(entry.root)
             reload()
         }
     }

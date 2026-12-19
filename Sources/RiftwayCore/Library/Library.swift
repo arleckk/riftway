@@ -461,6 +461,30 @@ public struct Library: Sendable {
         try Self.encoder.encode(record).write(to: root.appendingPathComponent(Self.recordFile), options: .atomic)
     }
 
+    public enum RuntimeChangeError: Error, CustomStringConvertible, Equatable {
+        case notInstalled(String)
+        public var description: String {
+            switch self {
+            case .notInstalled(let version): tr("Runtime \(version) is not installed")
+            }
+        }
+    }
+
+    /// Moves the bottle to another installed runtime: its record names it and
+    /// `R:` points at its shared data. A launcher's games move with it (one
+    /// bottle). The bottle's programs must be closed; Wine updates the prefix
+    /// itself the next time it starts. Returns the entry on the new runtime;
+    /// its settings and bridges still name the old one until rewritten.
+    @discardableResult
+    public func move(_ entry: LibraryEntry, toRuntime version: String) throws -> LibraryEntry {
+        guard let installed = home.runtime(version: version) else { throw RuntimeChangeError.notInstalled(version) }
+        var record = current(entry)?.record ?? entry.record
+        record.runtimeVersion = version
+        try BottleSetup(runtime: installed.runtime, root: entry.root, options: record.options, runtimeVersion: version).isolate()
+        try save(record, in: entry.root)
+        return current(entry) ?? entry
+    }
+
     /// Discovers what the bottle gained since its baseline and records it in
     /// the game (PRD-01 R5.2: after every session, launchers install more).
     /// Returns the updated game and the schemes that are new to it.

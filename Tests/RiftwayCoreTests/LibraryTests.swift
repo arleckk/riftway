@@ -219,6 +219,39 @@ let installedSystemReg = #"""
         #expect(home.newBottleRoot(for: "Digimon SuperRumble").lastPathComponent == "digimon-superrumble-2")
     }
 
+    @Test func aBottleMovesToAnotherInstalledRuntime() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("riftway-move-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: root) }
+        let home = RiftwayHome(root: root, bridges: root.appendingPathComponent("Bridges"))
+        for version in ["rw-0.1.16", "rw-0.1.17"] {
+            let bin = home.runtimes.appendingPathComponent(version + "/bin")
+            try fm.createDirectory(at: bin, withIntermediateDirectories: true)
+            fm.createFile(atPath: bin.appendingPathComponent("wine").path, contents: Data(), attributes: [.posixPermissions: 0o755])
+        }
+        let library = Library(home: home)
+        let bottle = home.bottles.appendingPathComponent("game")
+        let devices = bottle.appendingPathComponent("prefix/dosdevices")
+        try fm.createDirectory(at: devices, withIntermediateDirectories: true)
+        let old = home.runtimes.appendingPathComponent("rw-0.1.16").path + "/share/wine"
+        try fm.createSymbolicLink(atPath: devices.appendingPathComponent("r:").path, withDestinationPath: old)
+        var options = GameOptions()
+        options.diagnostics = true
+        try library.save(Game(id: "game", name: "Game"), in: bottle)
+        try library.save(BottleRecord(name: "Game", runtimeVersion: "rw-0.1.16", created: Date(), options: options), in: bottle)
+        let entry = try #require(library.entry(at: bottle))
+
+        #expect(throws: Library.RuntimeChangeError.notInstalled("rw-9")) { try library.move(entry, toRuntime: "rw-9") }
+        #expect(library.current(entry)?.record.runtimeVersion == "rw-0.1.16")
+
+        let moved = try library.move(entry, toRuntime: "rw-0.1.17")
+        #expect(moved.record.runtimeVersion == "rw-0.1.17")
+        #expect(moved.runtime?.root == home.runtimes.appendingPathComponent("rw-0.1.17").path)
+        #expect(moved.record.options.diagnostics)  // the player's options stay
+        #expect(try fm.destinationOfSymbolicLink(atPath: devices.appendingPathComponent("r:").path)
+                == home.runtimes.appendingPathComponent("rw-0.1.17").path + "/share/wine")
+    }
+
     @Test func bridgeConfigReadsOlderFilesAndOnlyOpensWebPages() throws {
         let old = #"{"displayName":"G","bundleIdentifier":"com.riftway.shim.g","schemes":["g"],"bottle":{"name":"g","prefix":"/p","backend":{"wine":{"wine":"/w"}}}}"#
         var config = try JSONDecoder().decode(ShimConfig.self, from: Data(old.utf8))
