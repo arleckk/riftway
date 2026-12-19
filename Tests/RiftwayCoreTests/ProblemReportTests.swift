@@ -99,6 +99,25 @@ import Testing
         #expect(report.issueURL().absoluteString.contains("title=Riftway%3A%20"))
     }
 
+    @Test func theReportSaysWhichLogItCarriesOrWhyNone() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("riftway-log-status-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: root) }
+        try fm.createDirectory(at: root.appendingPathComponent("logs"), withIntermediateDirectories: true)
+        func report(diagnostics: Bool) -> String {
+            var options = GameOptions()
+            options.diagnostics = diagnostics
+            let entry = LibraryEntry(game: Game(id: "g", name: "G", primary: .executable(#"C:\Game.exe"#)), root: root, folder: root,
+                                     record: BottleRecord(name: "G", runtimeVersion: "rw-1", created: Date(), options: options))
+            return ProblemReport(entry: entry).markdown()
+        }
+        #expect(report(diagnostics: false).contains("**Log:** none (diagnostic mode is off)"))
+        // Turned on, but not played since: the package still goes without it.
+        #expect(report(diagnostics: true).contains("**Log:** none yet (diagnostic mode is on"))
+        try Data("trace:x\n".utf8).write(to: root.appendingPathComponent("logs/session-b.log"))
+        #expect(report(diagnostics: true).contains("**Log:** session-b.log"))
+    }
+
     @Test func theLogPackageHasTheWholeLogsWithoutPersonalData() throws {
         let fm = FileManager.default
         let home = fm.temporaryDirectory.appendingPathComponent("riftway-package-\(UUID().uuidString)")

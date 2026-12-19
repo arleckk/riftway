@@ -540,3 +540,5 @@
 "Copiado" = "Copied";
 "Copiar reporte" = "Copy Report";
 "Continuar en GitHub…" = "Continue on GitHub…";
+"Todavía no hay un log de %@" = "There is no log of %@ yet";
+"Riftway solo guarda lo que dice Wine cuando el juego se abre con diagnóstico. Ábrelo así, llega a donde falla, ciérralo y vuelve a Reportar un problema: el paquete lo llevará." = "Riftway only keeps what Wine says when the game is opened with diagnostics. Open it that way, get to where it fails, close it and come back to Report a Problem: the package will carry it.";

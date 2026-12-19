@@ -71,24 +71,35 @@ struct ProblemReportView: View {
     @State private var copied = false
     @State private var saving = false
     @State private var saveProblem: String?
+    /// Opens a game with diagnostics, when it has no log to send yet.
+    private let diagnose: ((LibraryEntry) -> Void)?
 
     /// `report` is given only to draw the sheet; otherwise it is made when it opens.
-    init(entry: LibraryEntry, report: ProblemReport? = nil) {
+    init(entry: LibraryEntry, report: ProblemReport? = nil, diagnose: ((LibraryEntry) -> Void)? = nil) {
         self.entry = entry
         choices = []
+        self.diagnose = diagnose
         _subject = State(initialValue: entry.id)
         _report = State(initialValue: report)
         _made = State(initialValue: report == nil ? nil : .some(entry.id))
     }
 
-    init(choices: [LibraryEntry], report: ProblemReport? = nil) {
+    init(choices: [LibraryEntry], report: ProblemReport? = nil, diagnose: ((LibraryEntry) -> Void)? = nil) {
         entry = nil
         self.choices = choices
+        self.diagnose = diagnose
         _report = State(initialValue: report)
         _made = State(initialValue: report == nil ? nil : .some(nil))
     }
 
     private var games: [LibraryEntry] { entry.map { [$0] } ?? choices }
+
+    /// The game the report is about, when its package would go without the
+    /// game's log: Riftway writes one only in diagnostic mode.
+    private var withoutLog: LibraryEntry? {
+        guard let report, report.gameName != nil, report.sessionLog == nil else { return nil }
+        return games.first { $0.id == subject }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -120,7 +131,10 @@ struct ProblemReportView: View {
             }
             .frame(height: 250)
             .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.card))
-            Text(subject == nil ? "El paquete de logs lleva este reporte y el log de Riftway. Adjúntalo al issue o arrástralo al chat donde nos escribes."
+            if let game = withoutLog {
+                NoLogNotice(entry: game) { diagnose?(game); dismiss() }
+            }
+            Text(subject == nil || withoutLog != nil ? "El paquete de logs lleva este reporte y el log de Riftway. Adjúntalo al issue o arrástralo al chat donde nos escribes."
                                 : "El paquete de logs lleva este reporte, el log de Riftway y el último log completo del juego. Adjúntalo al issue o arrástralo al chat donde nos escribes.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Text("Riftway quita tu nombre, rutas, correos, enlaces y claves del reporte y de los logs, pero revísalos antes de compartirlos: los issues de GitHub son públicos. Nada se envía solo; GitHub te pide una cuenta y nada se publica hasta que tú lo confirmes ahí.")
@@ -193,5 +207,27 @@ struct ProblemReportView: View {
             }
             saving = false
         }
+    }
+}
+
+/// In the report sheet, when the game has no session log: without it the
+/// package says little, so it offers to open the game with diagnostics first.
+private struct NoLogNotice: View {
+    let entry: LibraryEntry
+    let open: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "doc.text.magnifyingglass").foregroundStyle(.orange)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Todavía no hay un log de \(entry.game.name)").font(.callout.weight(.medium))
+                Text("Riftway solo guarda lo que dice Wine cuando el juego se abre con diagnóstico. Ábrelo así, llega a donde falla, ciérralo y vuelve a Reportar un problema: el paquete lo llevará.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Button("Abrir con diagnóstico", action: open).disabled(!entry.canPlay)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.orange.opacity(0.1)))
     }
 }

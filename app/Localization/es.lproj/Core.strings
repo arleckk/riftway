@@ -126,6 +126,7 @@
 "variables" = "variables";
 "Settings" = "Ajustes";
 "none (diagnostic mode is off)" = "ninguno (el modo diagnóstico está apagado)";
+"none yet (diagnostic mode is on, but the game has not been opened since)" = "ninguno todavía (el modo diagnóstico está encendido, pero el juego no se ha abierto desde entonces)";
 "What happened" = "Qué pasó";
 "Not described" = "Sin descripción";
 "Details" = "Detalles";

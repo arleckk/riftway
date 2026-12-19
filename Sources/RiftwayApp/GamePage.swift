@@ -82,7 +82,7 @@ struct GamePage: View {
                 }
             }
             .sheet(isPresented: $playSettings) { PlaySettingsView(entry: entry, library: library) }
-            .sheet(isPresented: $reporting) { ProblemReportView(entry: entry) }
+            .sheet(isPresented: $reporting) { ProblemReportView(entry: entry) { library.play($0, diagnosing: true) } }
             .sheet(isPresented: $controllerSettings) { ControllerEditorView(entry: entry, library: library) }
             .confirmationDialog(entry.game.store == nil ? "¿Mover \(entry.game.name) a la Papelera?" : "¿Quitar \(entry.game.name) de la biblioteca?",
                                 isPresented: $confirmTrash) {

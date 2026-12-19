@@ -52,7 +52,7 @@ public struct ProblemReport: Sendable {
         // Names only: a value could be anything.
         if !options.environment.isEmpty { changes.append(tr("variables") + ": " + options.environment.keys.sorted().joined(separator: ", ")) }
         if !changes.isEmpty { facts.append((tr("Settings"), changes.joined(separator: "; "))) }
-        if !entry.record.options.diagnostics && lines.isEmpty { facts.append(("Log", tr("none (diagnostic mode is off)"))) }
+        facts.append(("Log", Self.logStatus(session, diagnostics: entry.record.options.diagnostics)))
         self.facts = facts.map { ($0.0, redaction.apply($0.1)) }
         // As it is: 2.10.91.91 would pass for an address.
         if let version = game.installer?.version, !version.isEmpty { self.facts.append((tr("Game version"), version)) }
@@ -72,6 +72,14 @@ public struct ProblemReport: Sendable {
             ("Runtimes", runtimes.isEmpty ? tr("none installed") : runtimes.joined(separator: ", ")),
             (tr("Games"), "\(games)"),
         ]).map { ($0.0, redaction.apply($0.1)) }
+    }
+
+    /// Which session log the package carries, or why there is none: who reads
+    /// the package has to tell "nothing went wrong" from "nothing was written".
+    static func logStatus(_ session: SessionLog?, diagnostics: Bool) -> String {
+        if let session { return session.url.lastPathComponent }
+        return diagnostics ? tr("none yet (diagnostic mode is on, but the game has not been opened since)")
+                           : tr("none (diagnostic mode is off)")
     }
 
     static var macFacts: [(String, String)] {

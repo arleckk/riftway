@@ -92,7 +92,7 @@ struct LibraryView: View {
             InstallView(job: job, library: library)
         }
         .sheet(isPresented: $library.reportsProblem) {
-            ProblemReportView(choices: library.entries)
+            ProblemReportView(choices: library.entries) { library.play($0, diagnosing: true) }
         }
         .sheet(isPresented: $updates.showsSheet) {
             UpdateView(updates: updates, library: library)
