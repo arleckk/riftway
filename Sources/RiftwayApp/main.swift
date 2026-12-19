@@ -14,7 +14,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var playingMenu: PlayingMenu?
     private var couch: CouchMode?
     private var window: NSWindow?
-    private var settingsWindow: NSWindow?
     /// Files that arrive before the window exists (a cold launch from Finder).
     private var early: [URL] = []
     private var launched = false
@@ -104,18 +103,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         library.chooseRuntime()
     }
 
+    /// Settings is a page of the main window, not a window of its own.
     @objc func showSettings(_ sender: Any?) {
-        if settingsWindow == nil {
-            let controller = NSHostingController(rootView: SettingsView(updates: updates, library: library))
-            let window = NSWindow(contentViewController: controller)
-            window.title = tr("Ajustes")
-            window.styleMask = [.titled, .closable]
-            window.isReleasedWhenClosed = false
-            window.center()
-            settingsWindow = window
-        }
-        settingsWindow?.makeKeyAndOrderFront(nil)
-        NSApp.activate()
+        showMain()
+        model.requestedSection = .settings
     }
 
     @objc func toggleCouchMode(_ sender: Any?) {
@@ -268,15 +259,15 @@ if let index = arguments.firstIndex(of: "--render-library"), arguments.count > i
     exit(MainActor.assumeIsolated { renderLibrary(to: arguments[index + 1]) })
 }
 if let index = arguments.firstIndex(of: "--render-page"), arguments.count > index + 2 {
-    let pages: [String: SidebarItem] = ["library": .library, "playing": .playing, "launchers": .launchers, "runtimes": .runtimes]
+    let pages: [String: SidebarItem] = ["library": .library, "playing": .playing, "launchers": .launchers, "runtimes": .runtimes, "settings": .settings]
     exit(MainActor.assumeIsolated { renderLibrary(to: arguments[index + 2], page: pages[arguments[index + 1]] ?? .library) })
 }
 if let index = arguments.firstIndex(of: "--render-settings"), arguments.count > index + 1 {
-    // `--render-settings <out.png>`: the Settings window on $RIFTWAY_HOME.
+    // `--render-settings <out.png>`: the Settings page on $RIFTWAY_HOME.
     exit(MainActor.assumeIsolated {
         let library = LibraryModel()
         library.reload()
-        return snapshot(AnyView(SettingsView(updates: UpdateModel(), library: library)), to: arguments[index + 1])
+        return snapshot(AnyView(SettingsView(updates: UpdateModel(), library: library).frame(width: 620, height: 1100)), to: arguments[index + 1])
     })
 }
 if let index = arguments.firstIndex(of: "--render-game"), arguments.count > index + 3 {
@@ -332,7 +323,7 @@ if let index = arguments.firstIndex(of: "--render-controller"), arguments.count 
     })
 }
 if let index = arguments.firstIndex(of: "--render-settings"), arguments.count > index + 1 {
-    exit(MainActor.assumeIsolated { snapshot(AnyView(SettingsView(updates: UpdateModel(), library: LibraryModel())), to: arguments[index + 1]) })
+    exit(MainActor.assumeIsolated { snapshot(AnyView(SettingsView(updates: UpdateModel(), library: LibraryModel()).frame(width: 620, height: 1100)), to: arguments[index + 1]) })
 }
 if let index = arguments.firstIndex(of: "--render-updates"), arguments.count > index + 1 {
     // Checks $RIFTWAY_FEED_URL and draws the update sheet; with --downloading,

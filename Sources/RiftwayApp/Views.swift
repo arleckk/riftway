@@ -4,11 +4,11 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum SidebarItem: Hashable {
-    case library, playing, launchers, runtimes
+    case library, playing, launchers, runtimes, settings
 }
 
 /// The main window: a sidebar and the library, the games open now, the
-/// launchers Riftway downloads or the installed runtimes (PRD-04).
+/// launchers Riftway downloads, the installed runtimes or Settings (PRD-04).
 struct LibraryView: View {
     @Bindable var model: AppModel
     @Bindable var library: LibraryModel
@@ -123,7 +123,7 @@ struct LibraryView: View {
         switch item ?? .library {
         case .library: library.entries.filter { search.isEmpty || $0.game.name.localizedCaseInsensitiveContains(search) }
         case .playing: library.entries.filter { library.running.contains($0.id) }
-        case .launchers, .runtimes: []
+        case .launchers, .runtimes, .settings: []
         }
     }
 
@@ -174,6 +174,7 @@ struct LibraryView: View {
         case .playing: PlayingPage(library: library, pad: pad, open: open)
         case .launchers: LaunchersPage(model: model, library: library)
         case .runtimes: RuntimesPage(library: library, updates: updates)
+        case .settings: SettingsView(updates: updates, library: library)
         }
     }
 }
@@ -192,12 +193,13 @@ private struct Sidebar: View {
                 Label("Runtimes", systemImage: "shippingbox").tag(SidebarItem.runtimes)
             }
         }
-        .safeAreaInset(edge: .bottom) { SidebarFooter(controllers: controllers) }
+        .safeAreaInset(edge: .bottom) { SidebarFooter(item: $item, controllers: controllers) }
     }
 }
 
 /// The connected controller and the way to Settings, at the sidebar's foot.
 private struct SidebarFooter: View {
+    @Binding var item: SidebarItem?
     let controllers: ControllerStatus
 
     var body: some View {
@@ -224,13 +226,21 @@ private struct SidebarFooter: View {
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
             .help("Riftway en pantalla completa, para jugar desde el sillón solo con el control (Options en el control)")
+            // Settings is a page of this window, like the sections above.
             Button {
-                NSApp.sendAction(Selector(("showSettings:")), to: nil, from: nil)
+                item = .settings
             } label: {
                 FooterLabel(title: tr("Ajustes"), symbol: "gearshape")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 4)
+                    .padding(.horizontal, 6)
+                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(item == .settings ? Color.primary.opacity(0.1) : .clear))
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(item == .settings ? .primary : .secondary)
+            .padding(.horizontal, -6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
@@ -878,9 +888,11 @@ struct SettingsView: View {
             UninstallSettings(library: library)
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
         .id(refresh)
-        .frame(width: 460)
-        .fixedSize()
+        .frame(maxWidth: 620)
+        .frame(maxWidth: .infinity)
+        .navigationTitle("Ajustes")
     }
 
     private func row(_ title: String, _ type: UTType) -> some View {
@@ -935,7 +947,7 @@ private struct LocationSettings: View {
             Text("Juegos")
         } footer: {
             Text("Cada juego es una carpeta con su Windows. Para llevar uno que ya tienes a otro disco, usa Mover a… en su pestaña Avanzado.")
-                .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
