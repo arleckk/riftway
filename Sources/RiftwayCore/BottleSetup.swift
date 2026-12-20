@@ -85,7 +85,7 @@ public struct BottleRecord: Codable, Sendable, Equatable {
 /// This build of Riftway, as bottles report it (`HKLM\Software\Riftway`).
 /// Keep in step with `app/Info.plist`.
 public enum Riftway {
-    public static let version = "0.1.4"
+    public static let version = "0.1.5"
 }
 
 /// Creates and prepares bottles on a Riftway runtime: `<root>/prefix` is the

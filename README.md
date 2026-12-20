@@ -19,7 +19,7 @@ motor común más **perfiles declarativos por juego** ([`profiles/`](profiles)).
 | | |
 |---|---|
 | Hardware probado | Mac con Apple Silicon (M3 Max), macOS 26.6 |
-| Releases | [0.1.4](https://github.com/arleckk/riftway/releases/latest), de prueba, con el runtime `rw-0.1.16`; también se compila desde el código |
+| Releases | [0.1.5](https://github.com/arleckk/riftway/releases/latest), de prueba, con el runtime `rw-0.1.18`; también se compila desde el código |
 | Firma | Ad hoc (sin Developer ID ni notarización): la primera vez, macOS lo bloquea; ábrelo desde Configuración del Sistema › Privacidad y seguridad › "Abrir de todos modos" |
 | Hitos | M0, M1, M3 y M6 hechos; M2, M4 y M5 a medias ([plan](docs/PLAN.md#hitos)) |
 
@@ -57,6 +57,11 @@ personales, para adjuntarlo al issue o mandarlo por chat.
   firma y la instala al salir (se puede apagar en Ajustes).
 - **Por juego**: perfil, Direct3D 11 por DXMT o wined3d, límite de FPS, HUD de Metal,
   tamaño de la interfaz, modo diagnóstico, y elegir o cambiar el disco donde vive.
+- **Abrir archivos con Finder**: los diálogos de Abrir de los juegos muestran el panel de macOS,
+  con un botón para pasar al explorador de Windows y otro para regresar; en Avanzado eliges cuál
+  sale primero.
+- **Runtime al día**: los juegos se pasan solos al runtime más reciente, salvo los que dejes fijos
+  en una versión, y Riftway borra los que nadie usa (guarda los dos más recientes).
 - **Si un juego no abre**: Riftway ofrece abrirlo con diagnóstico y dice lo que encontró
   (archivos que faltan, Direct3D 12, drivers de kernel).
 
