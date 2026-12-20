@@ -34,6 +34,9 @@ final class LibraryModel {
     private(set) var runtimes: [RiftwayHome.InstalledRuntime] = []
     /// Bottles being moved to another runtime (settings and bridges rewritten).
     private(set) var changingRuntime: Set<URL> = []
+    /// The one-time question about bottles made before games followed the
+    /// newest runtime (0.1.4 and older).
+    var asksRuntimeFollow = false
     /// Help › Report a Problem: the report sheet about Riftway or any game.
     var reportsProblem = false
     /// Games whose bottle has programs open, however they were started (the
@@ -305,6 +308,89 @@ final class LibraryModel {
             if let data = CoverArt.data(in: entry.folder), let image = NSImage(data: data) { covers[entry.id] = image }
             palettes[entry.id] = covers[entry.id]?.coverPalette ?? icons[entry.id]?.coverPalette ?? .riftway
         }
+        followNewestRuntimes()
+    }
+
+    // MARK: The newest runtime
+
+    static let runtimeFollowAnswer = "runtimeFollowAnswer"
+    /// Off for the app's pictures (`--render-…`): reloading changes nothing on disk.
+    nonisolated(unsafe) static var followsRuntimes = true
+
+    /// What bottles from before the question follow: the player's answer, or
+    /// until then, their runtime.
+    var undecidedFollows: Bool { UserDefaults.standard.object(forKey: Self.runtimeFollowAnswer) as? Bool ?? false }
+
+    /// Asks once, when the library has bottles from before games followed the
+    /// newest runtime.
+    func considerRuntimeQuestion() {
+        guard UserDefaults.standard.object(forKey: Self.runtimeFollowAnswer) == nil,
+              entries.contains(where: { $0.record.followsNewestRuntime == nil }) else { return }
+        asksRuntimeFollow = true
+    }
+
+    func answerRuntimeFollow(_ follow: Bool) {
+        UserDefaults.standard.set(follow, forKey: Self.runtimeFollowAnswer)
+        asksRuntimeFollow = false
+        log.write("app: bottles from before follow the newest runtime: \(follow)")
+        followNewestRuntimes()
+    }
+
+    /// Moves the closed bottles that follow the newest runtime to it, then
+    /// deletes the runtimes no bottle uses (`Library.unusedRuntimes`).
+    /// `then` runs once they are moved.
+    func followNewestRuntimes(then done: (() -> Void)? = nil) {
+        guard Self.followsRuntimes else { done?(); return }
+        var moves: [(LibraryEntry, String)] = []
+        var roots = Set<URL>()
+        for entry in entries where roots.insert(entry.root).inserted && !changingRuntime.contains(entry.root) {
+            guard let version = library.newestRuntime(for: entry, undecided: undecidedFollows),
+                  !WineServer.isRunning(prefix: entry.root.appendingPathComponent("prefix")) else { continue }
+            moves.append((entry, version))
+        }
+        guard !moves.isEmpty else {
+            removeUnusedRuntimes()
+            done?()
+            return
+        }
+        let library = library
+        let shim = shimBinary
+        for (entry, _) in moves { changingRuntime.insert(entry.root) }
+        Task {
+            for (entry, version) in moves {
+                let previous = entry.record.runtimeVersion
+                do {
+                    try await Task.detached {
+                        let moved = try library.move(entry, toRuntime: version)
+                        try moved.setup?.applySettings()
+                        try Self.rebuildBridges(in: entry.root, library: library, shim: shim)
+                    }.value
+                    log.write("app: \(entry.game.name) follows the newest runtime: \(previous) to \(version)")
+                } catch {
+                    log.write("app: \(entry.game.name) could not move to \(version): \(error)")
+                    problem = "\(error)"
+                }
+                changingRuntime.remove(entry.root)
+            }
+            reload()
+            done?()
+        }
+    }
+
+    /// Deletes the installed runtimes no bottle uses, but the newest two.
+    private func removeUnusedRuntimes() {
+        let unused = library.unusedRuntimes(entries: entries, disconnected: disconnected)
+        guard !unused.isEmpty else { return }
+        let folder = library.home.runtimes
+        for version in unused {
+            do {
+                try FileManager.default.removeItem(at: folder.appendingPathComponent(version, isDirectory: true))
+                log.write("app: removed runtime \(version), which no game uses")
+            } catch {
+                log.write("app: could not remove runtime \(version): \(error)")
+            }
+        }
+        runtimes = library.home.installedRuntimes()
     }
 
     var shimBinary: URL {
@@ -509,6 +595,15 @@ final class LibraryModel {
         // From disk: the CLI may have changed it (what Play starts) since the
         // last reload, and saving the stale copy below would undo that.
         var entry = library.current(entry) ?? entry
+        // A game that follows the newest runtime moves to it first.
+        if changingRuntime.contains(entry.root) {
+            problem = tr("Riftway está pasando este juego al runtime más reciente. Ábrelo otra vez en un momento.")
+            return
+        }
+        if !running.contains(entry.id), library.newestRuntime(for: entry, undecided: undecidedFollows) != nil {
+            followNewestRuntimes { [weak self] in self?.play(entry, program: program, diagnosing: diagnose) }
+            return
+        }
         if diagnose { entry.record.options.diagnostics = true }  // not saved: only `game` is
         do {
             switch try GameLauncher.action(for: entry, program: program) {
@@ -648,7 +743,11 @@ final class LibraryModel {
     /// settings (they name the runtime) and its bridges with it. The bottle
     /// must be closed: one runtime's Wine server cannot serve another's programs.
     func setRuntime(_ entry: LibraryEntry, _ version: String) {
-        guard version != entry.record.runtimeVersion else { return }
+        guard version != entry.record.runtimeVersion else {
+            // The same version, now chosen: it stays there.
+            if entry.record.followsNewestRuntime != false { setFollowsNewest(entry, false) }
+            return
+        }
         guard !WineServer.isRunning(prefix: entry.root.appendingPathComponent("prefix")) else {
             problem = tr("Cierra el juego antes de cambiar su runtime.")
             return
@@ -660,17 +759,45 @@ final class LibraryModel {
         Task {
             do {
                 try await Task.detached {
-                    let moved = try library.move(entry, toRuntime: version)
+                    let moved = try library.move(entry, toRuntime: version, followsNewest: false)
                     try moved.setup?.applySettings()
                     try Self.rebuildBridges(in: entry.root, library: library, shim: shim)
                 }.value
-                log.write("app: \(entry.game.name) moved from runtime \(previous) to \(version)")
+                log.write("app: \(entry.game.name) moved from runtime \(previous) to \(version), and stays there")
             } catch {
                 problem = "\(error)"
             }
             changingRuntime.remove(entry.root)
             reload()
         }
+    }
+
+    /// The dialog the game's "Open" shows first (nil: Finder's). The bottle's
+    /// registry carries it, so it applies at the next dialog, even in a game that is open.
+    func setFileDialog(_ entry: LibraryEntry, _ dialog: FileDialog?) {
+        var record = entry.record
+        record.options.fileDialog = dialog
+        let library = library
+        let saved = record
+        do { try library.save(saved, in: entry.root) } catch { problem = "\(error)"; return }
+        reload()
+        Task {
+            do {
+                try await Task.detached { try library.current(entry)?.setup?.writeFileDialog() }.value
+                log.write("app: \(entry.game.name) opens files with \(dialog?.rawValue ?? "finder") first")
+            } catch {
+                problem = "\(error)"
+            }
+        }
+    }
+
+    /// Whether the game moves to each newer runtime; moving on goes to the newest at once.
+    func setFollowsNewest(_ entry: LibraryEntry, _ follows: Bool) {
+        var record = library.current(entry)?.record ?? entry.record
+        record.followsNewestRuntime = follows
+        do { try library.save(record, in: entry.root) } catch { problem = "\(error)"; return }
+        log.write("app: \(entry.game.name) follows the newest runtime: \(follows)")
+        reload()
     }
 
     /// The size the game's programs draw at, as Windows' scaling (nil: what its profile says).

@@ -136,6 +136,19 @@ func profileJSON(_ extra: String = "", status: String = "playable", match: Strin
         #expect(make(options) == "MSEdgeWebView2.exe=--disable-gpu")
     }
 
+    @Test func theFileDialogIsTheGamesChoiceAndFinderByDefault() throws {
+        let runtime = WineRuntime(root: "/rt")
+        let key = "[HKEY_CURRENT_USER\\Software\\Riftway]\r\n\"FileDialog\"="
+        #expect(BottleSetup(runtime: runtime, root: URL(fileURLWithPath: "/b")).settingsFile.contains(key + "\"finder\""))
+        var options = GameOptions()
+        options.fileDialog = .windows
+        #expect(BottleSetup(runtime: runtime, root: URL(fileURLWithPath: "/b"), options: options).settingsFile.contains(key + "\"windows\""))
+        let decoded = try JSONDecoder().decode(GameOptions.self, from: JSONEncoder().encode(options))
+        #expect(decoded.fileDialog == .windows)
+        #expect(try JSONDecoder().decode(GameOptions.self, from: Data("{}".utf8)).fileDialog == nil)
+        #expect(GameOptions().overridden(by: options).fileDialog == .windows)
+    }
+
     @Test func settingsFileCarriesTheIdentityAndTheProfile() throws {
         let profile = try GameProfile.load(profileJSON(#"""
             , "registry": {"HKCU/Software/Studio/The Game": {"DirectX11Use": "1", "Count": "dword:00000002"}},

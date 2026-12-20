@@ -104,6 +104,13 @@ struct LibraryView: View {
         .sheet(isPresented: $model.showsAssociationOffer) {
             AssociationOfferView { model.associationOfferAnswered(accept: $0) }
         }
+        .alert("¿Usar siempre el runtime más reciente?", isPresented: $library.asksRuntimeFollow) {
+            Button("Usar el más reciente") { library.answerRuntimeFollow(true) }
+                .keyboardShortcut(.defaultAction)
+            Button("Dejarlos como están", role: .cancel) { library.answerRuntimeFollow(false) }
+        } message: {
+            Text("Riftway puede pasar tus juegos al runtime más reciente cada vez que instalas uno nuevo, para que reciban las mejoras sin que hagas nada, como el panel de Finder para abrir archivos. Si un juego falla con un runtime nuevo, puedes dejarlo fijo en otra versión desde su página, en Avanzado. Solo te lo preguntamos esta vez.")
+        }
         .alert("Riftway", isPresented: Binding(get: { library.problem != nil }, set: { if !$0 { library.problem = nil } })) {
             Button("Aceptar") { library.problem = nil }
         } message: {
@@ -111,6 +118,7 @@ struct LibraryView: View {
         }
         .onAppear {
             library.reload()
+            library.considerRuntimeQuestion()
             library.startWatching()
             controllers.start()
         }
@@ -368,7 +376,7 @@ private struct RuntimesPage: View {
                                        games: library.entries.filter { $0.record.runtimeVersion == installed.version }.map(\.game.name))
                         }
                     } footer: {
-                        Text("Cada juego usa el runtime con el que se instaló o al que lo cambiaste en su página, en Avanzado; los juegos nuevos usan el más reciente.")
+                        Text("Los juegos se pasan solos al runtime más reciente cuando lo instalas, salvo los que dejaste fijos en una versión desde su página, en Avanzado. Riftway borra los runtimes que ningún juego usa, menos los dos más recientes.")
                             .foregroundStyle(.secondary)
                     }
                 }

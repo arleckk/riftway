@@ -65,9 +65,14 @@ public struct BottleRecord: Codable, Sendable, Equatable {
     /// The profiles of the launcher's games last written to the bottle, by id
     /// and revision (PRD-04 R1.6).
     public var storeProfiles: [String: Int]?
+    /// The bottle moves to the newest installed runtime (true) or stays on
+    /// `runtimeVersion` (false). nil: made before Riftway asked (0.1.4 and
+    /// older); the player's one answer for those bottles decides.
+    public var followsNewestRuntime: Bool?
 
     public init(name: String, runtimeVersion: String, created: Date, options: GameOptions,
-                profile: String? = nil, profileRevision: Int? = nil) {
+                profile: String? = nil, profileRevision: Int? = nil, followsNewestRuntime: Bool? = nil) {
+        self.followsNewestRuntime = followsNewestRuntime
         self.name = name
         self.runtimeVersion = runtimeVersion
         self.created = created
@@ -183,7 +188,7 @@ public struct BottleSetup: Sendable {
         try configureFontLinking()
 
         let record = BottleRecord(name: name, runtimeVersion: runtimeVersion, created: Date(), options: options,
-                                  profile: profile?.id, profileRevision: profile?.revision)
+                                  profile: profile?.id, profileRevision: profile?.revision, followsNewestRuntime: true)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
@@ -214,6 +219,21 @@ public struct BottleSetup: Sendable {
         try fm.createSymbolicLink(atPath: r.path, withDestinationPath: target)
     }
 
+    public static let fileDialogKey = #"HKEY_CURRENT_USER\Software\Riftway"#
+    public static let fileDialogValue = "FileDialog"
+
+    /// Writes the dialog "Open" shows first; a running game reads it at its next
+    /// dialog, so this waits for the Wine server only when the bottle was closed.
+    public func writeFileDialog() throws {
+        let running = WineServer.isRunning(prefix: prefix)
+        let data = (effectiveOptions.fileDialog ?? .finder).rawValue
+        let status = try ProcessRunner.run(plan("wine", ["reg.exe", "add", Self.fileDialogKey, "/v", Self.fileDialogValue,
+                                                         "/t", "REG_SZ", "/d", data, "/f"]),
+                                           log: logs.appendingPathComponent("registry.log"), timeout: 60)
+        guard status == 0 else { throw Failure.step("reg add \(Self.fileDialogKey)\\\(Self.fileDialogValue)", status: status) }
+        if !running { try waitForServer() }
+    }
+
     /// Writes a string value with Wine's `reg.exe`, never by editing hive files
     /// under a live server.
     public func registry(_ key: String, value: String, data: String) throws {
@@ -233,6 +253,8 @@ public struct BottleSetup: Sendable {
             for (name, data) in values { text += "\"\(Self.regEscape(name))\"=\(data)\r\n" }
         }
         key(#"HKEY_CURRENT_USER\Software\Wine\Mac Driver"#, [("RetinaMode", #""Y""#)])
+        // The dialog "Open" shows first (comdlg32's Riftway patch reads it).
+        key(Self.fileDialogKey, [(Self.fileDialogValue, "\"\((effectiveOptions.fileDialog ?? .finder).rawValue)\"")])
         // PRD-07 R3.1: what the game runs on, in both registry views.
         let identity = [("Version", "\"\(Riftway.version)\""), ("Runtime", "\"\(Self.regEscape(runtimeVersion ?? "unknown"))\""),
                         ("Platform", #""macOS""#)]

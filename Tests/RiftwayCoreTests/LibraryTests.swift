@@ -252,6 +252,53 @@ let installedSystemReg = #"""
                 == home.runtimes.appendingPathComponent("rw-0.1.17").path + "/share/wine")
     }
 
+    @Test func bottlesFollowTheNewestReleaseAndUnusedRuntimesGo() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("riftway-follow-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: root) }
+        let home = RiftwayHome(root: root, bridges: root.appendingPathComponent("Bridges"))
+        func install(_ version: String) throws {
+            let bin = home.runtimes.appendingPathComponent(version + "/bin")
+            try fm.createDirectory(at: bin, withIntermediateDirectories: true)
+            fm.createFile(atPath: bin.appendingPathComponent("wine").path, contents: Data(), attributes: [.posixPermissions: 0o755])
+        }
+        for version in ["rw-0.1.14", "rw-0.1.16", "rw-0.1.17", "rw-0.1.18", "rw-0.1.19-spike", "rw-0.1.10"] { try install(version) }
+        let library = Library(home: home)
+        func bottle(_ id: String, on version: String, follows: Bool?) throws -> LibraryEntry {
+            let folder = home.bottles.appendingPathComponent(id)
+            try fm.createDirectory(at: folder.appendingPathComponent("prefix/dosdevices"), withIntermediateDirectories: true)
+            try library.save(Game(id: id, name: id), in: folder)
+            try library.save(BottleRecord(name: id, runtimeVersion: version, created: Date(), options: GameOptions(),
+                                          followsNewestRuntime: follows), in: folder)
+            return try #require(library.entry(at: folder))
+        }
+        let old = try bottle("old", on: "rw-0.1.14", follows: nil)
+        let pinned = try bottle("pinned", on: "rw-0.1.16", follows: false)
+        let following = try bottle("following", on: "rw-0.1.17", follows: true)
+        let ahead = try bottle("ahead", on: "rw-0.1.19-spike", follows: true)
+
+        // A test build is never the newest a bottle follows, nor moves one back.
+        #expect(library.newestRuntime(for: following, undecided: false) == "rw-0.1.18")
+        #expect(library.newestRuntime(for: ahead, undecided: false) == nil)
+        #expect(library.newestRuntime(for: pinned, undecided: true) == nil)
+        // A bottle from before the question follows the player's answer.
+        #expect(library.newestRuntime(for: old, undecided: false) == nil)
+        #expect(library.newestRuntime(for: old, undecided: true) == "rw-0.1.18")
+
+        // Unused: not the newest two releases, not a test build, not one in use.
+        #expect(library.unusedRuntimes() == ["rw-0.1.10"])
+        let moved = try library.move(following, toRuntime: "rw-0.1.18")
+        #expect(moved.record.followsNewestRuntime == true)
+        #expect(library.unusedRuntimes() == ["rw-0.1.10"])  // rw-0.1.17 stays: the one to go back to
+        #expect(try library.move(moved, toRuntime: "rw-0.1.17", followsNewest: false).record.followsNewestRuntime == false)
+
+        // Records from 0.1.4 have no answer.
+        let json = #"{"name":"g","runtimeVersion":"rw-0.1.14","created":"2026-12-01T00:00:00Z","options":{}}"#
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        #expect(try decoder.decode(BottleRecord.self, from: Data(json.utf8)).followsNewestRuntime == nil)
+    }
+
     @Test func bridgeConfigReadsOlderFilesAndOnlyOpensWebPages() throws {
         let old = #"{"displayName":"G","bundleIdentifier":"com.riftway.shim.g","schemes":["g"],"bottle":{"name":"g","prefix":"/p","backend":{"wine":{"wine":"/w"}}}}"#
         var config = try JSONDecoder().decode(ShimConfig.self, from: Data(old.utf8))

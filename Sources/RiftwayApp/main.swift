@@ -255,6 +255,8 @@ func snapshot(_ view: AnyView, to output: String) -> Int32 {
 }
 
 let arguments = CommandLine.arguments
+// Pictures of the app show the library as it is: no bottle moves, no runtime is deleted.
+if arguments.contains(where: { $0.hasPrefix("--render-") }) { LibraryModel.followsRuntimes = false }
 if let index = arguments.firstIndex(of: "--render-library"), arguments.count > index + 1 {
     exit(MainActor.assumeIsolated { renderLibrary(to: arguments[index + 1]) })
 }

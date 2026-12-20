@@ -1,8 +1,8 @@
 diff --git a/dlls/comdlg32/cdlg.h b/dlls/comdlg32/cdlg.h
-index 79c951d..6878344 100644
+index 79c951d..8bee944 100644
 --- a/dlls/comdlg32/cdlg.h
 +++ b/dlls/comdlg32/cdlg.h
-@@ -179,6 +179,12 @@ int FILEDLG95_ValidatePathAction(LPWSTR lpstrPathAndFile, IShellFolder **ppsf,
+@@ -179,6 +179,15 @@ int FILEDLG95_ValidatePathAction(LPWSTR lpstrPathAndFile, IShellFolder **ppsf,
  int COMDLG32_SplitFileNames(LPWSTR lpstrEdit, UINT nStrLen, LPWSTR *lpstrFileList, UINT *sizeUsed);
  void FILEDLG95_OnOpenMessage(HWND hwnd, int idCaption, int idText);
  
@@ -11,15 +11,18 @@ index 79c951d..6878344 100644
 +#define COMDLG32_MAC_PANEL_FOLDERS  0x2
 +HRESULT COMDLG32_MacPanel(HWND owner, DWORD flags, const WCHAR *message, const WCHAR *prompt,
 +                          const WCHAR *const *specs, UINT spec_count, WCHAR **paths);
++BOOL COMDLG32_MacPanelAvailable(void);
++BOOL COMDLG32_MacPanelFirst(void);
++#define COMDLG32_MAC_BUTTON_PROP L"RiftwayFinderButton"
 +
  extern BOOL GetFileName31A( OPENFILENAMEA *lpofn, UINT dlgType );
  extern BOOL GetFileName31W( OPENFILENAMEW *lpofn, UINT dlgType );
  
 diff --git a/dlls/comdlg32/filedlg.c b/dlls/comdlg32/filedlg.c
-index 9d57375..cf30ebe 100644
+index 9d57375..fe198e1 100644
 --- a/dlls/comdlg32/filedlg.c
 +++ b/dlls/comdlg32/filedlg.c
-@@ -532,6 +532,145 @@ static void init_filedlg_infoA(OPENFILENAMEA *ofn, FileOpenDlgInfos *info)
+@@ -532,6 +532,165 @@ static void init_filedlg_infoA(OPENFILENAMEA *ofn, FileOpenDlgInfos *info)
   *
   * Call GetFileName95 with this structure and clean the memory.
   */
@@ -41,11 +44,20 @@ index 9d57375..cf30ebe 100644
 +    return TRUE;
 +}
 +
++/* Riftway: the panel takes an open dialog the program neither hooks nor customizes. */
++static BOOL mac_panel_fits(const FileOpenDlgInfos *info)
++{
++    return !(info->DlgInfos.dwDlgProp & FODPROP_SAVEDLG)
++        && !(info->ofnInfos->Flags & (OFN_ENABLEHOOK | OFN_ENABLETEMPLATE | OFN_ENABLETEMPLATEHANDLE));
++}
++
 +/***********************************************************************
 + * Riftway: GetOpenFileName with the Mac's open panel (itemdlg.c), unless
-+ * the program hooks or customizes the dialog. -1: show Wine's dialog.
++ * the program hooks or customizes the dialog. -1: show Wine's dialog, in
++ * *folder when the panel's button for it gave one (freed with HeapFree).
++ * first: the dialog is opening, not Wine's dialog's Finder button.
 + */
-+static int mac_panel_open(FileOpenDlgInfos *info)
++static int mac_panel_open(FileOpenDlgInfos *info, BOOL first, WCHAR **folder)
 +{
 +    OPENFILENAMEW *ofn = info->ofnInfos;
 +    const WCHAR *specs[64], *s, *name;
@@ -54,9 +66,15 @@ index 9d57375..cf30ebe 100644
 +    BOOL multiple;
 +    HRESULT hr;
 +
-+    if (ofn->Flags & (OFN_ENABLEHOOK | OFN_ENABLETEMPLATE | OFN_ENABLETEMPLATEHANDLE))
++    *folder = NULL;
++    if (!mac_panel_fits(info))
 +    {
 +        TRACE("Wine's dialog: the program hooks or customizes it (flags %#lx)\n", ofn->Flags);
++        return -1;
++    }
++    if (first && !COMDLG32_MacPanelFirst())
++    {
++        TRACE("Wine's dialog first, as the player chose\n");
 +        return -1;
 +    }
 +    /* Only the Explorer style lists several files with NULs between them. */
@@ -77,6 +95,11 @@ index 9d57375..cf30ebe 100644
 +    hr = COMDLG32_MacPanel(ofn->hwndOwner, multiple ? COMDLG32_MAC_PANEL_MULTIPLE : 0, info->title, NULL,
 +                           specs, spec_count, &paths);
 +    if (hr == E_NOTIMPL) return -1;
++    if (hr == S_FALSE)
++    {
++        *folder = paths;
++        return -1;
++    }
 +    if (hr != S_OK)
 +    {
 +        COMDLG32_SetCommDlgExtendedError(hr == HRESULT_FROM_WIN32(ERROR_CANCELLED) ? 0 : CDERR_GENERALCODES);
@@ -165,21 +188,194 @@ index 9d57375..cf30ebe 100644
  static BOOL GetFileDialog95(FileOpenDlgInfos *info, UINT dlg_type)
  {
      WCHAR *current_dir = NULL;
-@@ -548,7 +687,8 @@ static BOOL GetFileDialog95(FileOpenDlgInfos *info, UINT dlg_type)
+@@ -548,8 +707,22 @@ static BOOL GetFileDialog95(FileOpenDlgInfos *info, UINT dlg_type)
      switch (dlg_type)
      {
      case OPEN_DIALOG:
 -        ret = GetFileName95(info);
-+        if ((ret = mac_panel_open(info)) == -1)
++    {
++        WCHAR *folder;
++        if ((ret = mac_panel_open(info, TRUE, &folder)) == -1)
++        {
++            /* Riftway: where the panel was, when its button chose this dialog. */
++            if (folder)
++            {
++                free(info->initdir);
++                if ((info->initdir = malloc((lstrlenW(folder) + 1) * sizeof(WCHAR))))
++                    lstrcpyW(info->initdir, folder);
++                HeapFree(GetProcessHeap(), 0, folder);
++            }
 +            ret = GetFileName95(info);
++        }
          break;
++    }
      case SAVE_DIALOG:
          info->DlgInfos.dwDlgProp |= FODPROP_SAVEDLG;
+         ret = GetFileName95(info);
+@@ -1838,8 +2011,13 @@ static LRESULT FILEDLG95_InitControls(HWND hwnd)
+     EnableWindow(GetDlgItem(hwnd, IDC_OPENREADONLY), FALSE);
+   }
+ 
+-  /* Must the help button be hidden? */
+-  if (!(fodInfos->ofnInfos->Flags & OFN_SHOWHELP))
++  /* Must the help button be hidden? Riftway: unless it is Finder's. */
++  if (!(fodInfos->ofnInfos->Flags & OFN_SHOWHELP) && mac_panel_fits(fodInfos) && COMDLG32_MacPanelAvailable())
++  {
++    SetDlgItemTextW(hwnd, pshHelp, L"Finder\x2026");
++    SetPropW(hwnd, COMDLG32_MAC_BUTTON_PROP, (HANDLE)1);
++  }
++  else if (!(fodInfos->ofnInfos->Flags & OFN_SHOWHELP))
+   {
+     ShowWindow(GetDlgItem(hwnd, pshHelp), SW_HIDE);
+     EnableWindow(GetDlgItem(hwnd, pshHelp), FALSE);
+@@ -1897,7 +2075,7 @@ static LRESULT FILEDLG95_ResizeControls(HWND hwnd, WPARAM wParam, LPARAM lParam)
+     /* Resize the height; if opened as read-only, checkbox and help button are
+      * hidden and we are not using a custom template nor a customDialog
+      */
+-    if (filedialog_is_readonly_hidden(fodInfos) &&
++    if (filedialog_is_readonly_hidden(fodInfos) && !GetPropW(hwnd, COMDLG32_MAC_BUTTON_PROP) &&
+                 (!(fodInfos->ofnInfos->Flags &
+                    (OFN_SHOWHELP|OFN_ENABLETEMPLATE|OFN_ENABLETEMPLATEHANDLE))))
+     {
+@@ -1978,6 +2156,40 @@ static void filedlg_browse_to_pidl(const FileOpenDlgInfos *info, LPITEMIDLIST pi
+         SendCustomDlgNotificationMessage(info->ShellInfos.hwndOwner, CDN_FOLDERCHANGE);
+ }
+ 
++/***********************************************************************
++ * Riftway: Wine's dialog's Finder button. The dialog hides while the panel
++ * shows and ends with the panel's choice; it comes back if the panel is
++ * cancelled, in the panel's folder if the panel's own button sent the user
++ * back.
++ */
++static void filedlg_mac_button(HWND hwnd, FileOpenDlgInfos *info)
++{
++    WCHAR *folder;
++    int ret;
++
++    ShowWindow(hwnd, SW_HIDE);
++    ret = mac_panel_open(info, FALSE, &folder);
++    TRACE("Mac panel from Wine's dialog: %d\n", ret);
++    if (ret == TRUE || (ret == FALSE && CommDlgExtendedError()))
++    {
++        FILEDLG95_Clean(hwnd);
++        EndDialog(hwnd, ret);
++        return;
++    }
++    if (folder)
++    {
++        LPITEMIDLIST pidl;
++        if (SUCCEEDED(SHParseDisplayName(folder, NULL, &pidl, 0, NULL)))
++        {
++            filedlg_browse_to_pidl(info, pidl);
++            ILFree(pidl);
++        }
++        HeapFree(GetProcessHeap(), 0, folder);
++    }
++    ShowWindow(hwnd, SW_SHOW);
++    SetForegroundWindow(hwnd);
++}
++
+ /***********************************************************************
+  *      FILEDLG95_OnWMCommand
+  *
+@@ -2050,6 +2262,10 @@ static LRESULT FILEDLG95_OnWMCommand(HWND hwnd, WPARAM wParam)
+   case cmb13:
+     break;
+ 
++  case pshHelp:
++    if (GetPropW(hwnd, COMDLG32_MAC_BUTTON_PROP)) filedlg_mac_button(hwnd, fodInfos);
++    break;
++
+   }
+   /* Do not use the listview selection anymore */
+   fodInfos->DlgInfos.dwDlgProp &= ~FODPROP_USEVIEW;
 diff --git a/dlls/comdlg32/itemdlg.c b/dlls/comdlg32/itemdlg.c
-index 830d88b..f532503 100644
+index 830d88b..d8a663e 100644
 --- a/dlls/comdlg32/itemdlg.c
 +++ b/dlls/comdlg32/itemdlg.c
-@@ -2519,13 +2519,165 @@ static ULONG WINAPI IFileDialog2_fnRelease(IFileDialog2 *iface)
+@@ -1734,6 +1734,10 @@ static BOOL update_open_dropdown(FileDialogImpl *This)
+     return show;
+ }
+ 
++/* Riftway: the Mac's open panel, below. */
++static BOOL mac_panel_fits(FileDialogImpl *This);
++static HRESULT show_mac_panel(FileDialogImpl *This, HWND owner, BOOL first);
++
+ static void update_layout(FileDialogImpl *This)
+ {
+     HDWP hdwp;
+@@ -1930,6 +1934,16 @@ static void update_layout(FileDialogImpl *This)
+         DeferWindowPos(hdwp, hwnd, NULL, cancel_rc.left, cancel_rc.top, 0, 0,
+                        SWP_NOZORDER | SWP_NOSIZE | SWP_NOACTIVATE);
+ 
++    /* Riftway: the Finder button at the left of Open and Cancel. */
++    if(hdwp && GetPropW(This->dlg_hwnd, COMDLG32_MAC_BUTTON_PROP) && (hwnd = GetDlgItem(This->dlg_hwnd, pshHelp)))
++    {
++        RECT help_rc;
++        GetWindowRect(hwnd, &help_rc);
++        DeferWindowPos(hdwp, hwnd, NULL, hspacing,
++                       cancel_rc.bottom - (help_rc.bottom - help_rc.top), 0, 0,
++                       SWP_NOZORDER | SWP_NOSIZE | SWP_NOACTIVATE);
++    }
++
+     if(hdwp)
+         EndDeferWindowPos(hdwp);
+     else
+@@ -2105,7 +2119,13 @@ static LRESULT on_wm_initdialog(HWND hwnd, LPARAM lParam)
+     This->dlg_hwnd = hwnd;
+ 
+     hitem = GetDlgItem(This->dlg_hwnd, pshHelp);
+-    if(hitem) ShowWindow(hitem, SW_HIDE);
++    if(hitem && mac_panel_fits(This) && COMDLG32_MacPanelAvailable())
++    {
++        /* Riftway: the Help button the dialog never shows becomes Finder's. */
++        SetWindowTextW(hitem, L"Finder\x2026");
++        SetPropW(This->dlg_hwnd, COMDLG32_MAC_BUTTON_PROP, (HANDLE)1);
++    }
++    else if(hitem) ShowWindow(hitem, SW_HIDE);
+ 
+     hitem = GetDlgItem(This->dlg_hwnd, IDC_FILETYPESTATIC);
+     if(hitem) ShowWindow(hitem, SW_HIDE);
+@@ -2332,6 +2352,30 @@ static LRESULT on_browse_up(FileDialogImpl *This)
+     return FALSE;
+ }
+ 
++/* Riftway: the Finder button. Windows' dialog hides while the panel shows and
++ * ends with the panel's choice; it comes back if the panel is cancelled, in the
++ * panel's folder if the panel's own button sent the user back. */
++static LRESULT on_mac_button(FileDialogImpl *This)
++{
++    HWND dialog = This->dlg_hwnd;
++    HRESULT hr;
++
++    if (!GetPropW(dialog, COMDLG32_MAC_BUTTON_PROP)) return FALSE;
++    ShowWindow(dialog, SW_HIDE);
++    hr = show_mac_panel(This, GetWindow(dialog, GW_OWNER), FALSE);
++    TRACE("Mac panel from Wine's dialog: %08lx\n", hr);
++    if (hr == S_OK)
++    {
++        EndDialog(dialog, S_OK);
++        return FALSE;
++    }
++    if (hr == S_FALSE && This->psi_setfolder && This->peb)
++        IExplorerBrowser_BrowseToObject(This->peb, (IUnknown *)This->psi_setfolder, SBSP_DEFBROWSER);
++    ShowWindow(dialog, SW_SHOW);
++    SetForegroundWindow(dialog);
++    return FALSE;
++}
++
+ static LRESULT on_wm_command(FileDialogImpl *This, WPARAM wparam, LPARAM lparam)
+ {
+     switch(LOWORD(wparam))
+@@ -2343,6 +2387,7 @@ static LRESULT on_wm_command(FileDialogImpl *This, WPARAM wparam, LPARAM lparam)
+     case IDC_NAVFORWARD:      return on_browse_forward(This);
+     case IDC_FILETYPE:        return on_command_filetype(This, wparam, lparam);
+     case IDC_NAVUP:           return on_browse_up(This);
++    case pshHelp:             return on_mac_button(This);
+     default:                  TRACE("Unknown command.\n");
+     }
+     return FALSE;
+@@ -2519,13 +2564,217 @@ static ULONG WINAPI IFileDialog2_fnRelease(IFileDialog2 *iface)
      return ref;
  }
  
@@ -210,6 +406,30 @@ index 830d88b..f532503 100644
 +        return NULL;
 +    }
 +    return (mac_file_panel_fn)GetProcAddress(module, "__wine_macdrv_file_panel");
++}
++
++BOOL COMDLG32_MacPanelAvailable(void)
++{
++    return mac_file_panel() != NULL;
++}
++
++/* Which dialog opens first: the Mac's panel, unless the player chose Windows'
++ * for the game (HKCU\Software\Riftway, FileDialog = "windows"). Each has a
++ * button for the other. */
++BOOL COMDLG32_MacPanelFirst(void)
++{
++    WCHAR value[16];
++    DWORD size = sizeof(value), type;
++    HKEY key;
++    LSTATUS status;
++
++    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Riftway", 0, KEY_QUERY_VALUE, &key)) return TRUE;
++    status = RegQueryValueExW(key, L"FileDialog", NULL, &type, (BYTE *)value, &size);
++    RegCloseKey(key);
++    if (status || type != REG_SZ || size < sizeof(WCHAR)) return TRUE;
++    value[min(size / sizeof(WCHAR), ARRAY_SIZE(value) - 1)] = 0;
++    TRACE("FileDialog %s\n", debugstr_w(value));
++    return wcsicmp(value, L"windows") != 0;
 +}
 +
 +/* The filters' extensions, ';'-separated without "*.", or NULL when any of
@@ -255,7 +475,9 @@ index 830d88b..f532503 100644
 +}
 +
 +/* On S_OK *paths holds the chosen DOS paths, double-NUL-terminated, freed with
-+ * HeapFree; HRESULT_FROM_WIN32(ERROR_CANCELLED) if the user cancelled. */
++ * HeapFree; HRESULT_FROM_WIN32(ERROR_CANCELLED) if the user cancelled. S_FALSE:
++ * the user asked for Windows' dialog, and *paths is the folder to open it in,
++ * or NULL. */
 +HRESULT COMDLG32_MacPanel(HWND owner, DWORD flags, const WCHAR *message, const WCHAR *prompt,
 +                          const WCHAR *const *specs, UINT spec_count, WCHAR **paths)
 +{
@@ -271,7 +493,16 @@ index 830d88b..f532503 100644
 +    return hr;
 +}
 +
-+static HRESULT show_mac_panel(FileDialogImpl *This, HWND owner)
++/* The panel takes what an open dialog without the program's own controls asks. */
++static BOOL mac_panel_fits(FileDialogImpl *This)
++{
++    return This->dlg_type == ITEMDLG_TYPE_OPEN && list_empty(&This->cctrls);
++}
++
++/* first: the dialog is opening (the player may want Windows' first), not the
++ * Finder button of Windows' dialog. S_FALSE: Windows' dialog, in psi_setfolder
++ * when the panel's folder is one. */
++static HRESULT show_mac_panel(FileDialogImpl *This, HWND owner, BOOL first)
 +{
 +    PIDLIST_ABSOLUTE *pidls;
 +    const WCHAR **specs;
@@ -280,9 +511,14 @@ index 830d88b..f532503 100644
 +    DWORD flags = 0;
 +    HRESULT hr;
 +
-+    if (This->dlg_type != ITEMDLG_TYPE_OPEN || !list_empty(&This->cctrls))
++    if (!mac_panel_fits(This))
 +    {
 +        TRACE("Wine's dialog: type %d, controls %d\n", This->dlg_type, !list_empty(&This->cctrls));
++        return E_NOTIMPL;
++    }
++    if (first && !COMDLG32_MacPanelFirst())
++    {
++        TRACE("Wine's dialog first, as the player chose\n");
 +        return E_NOTIMPL;
 +    }
 +
@@ -293,6 +529,17 @@ index 830d88b..f532503 100644
 +    hr = COMDLG32_MacPanel(owner, flags, This->custom_title, This->custom_okbutton,
 +                           specs, This->filterspec_count, &paths);
 +    free(specs);
++    if (hr == S_FALSE)
++    {
++        IShellItem *folder;
++        if (paths && SUCCEEDED(SHCreateItemFromParsingName(paths, NULL, &IID_IShellItem, (void **)&folder)))
++        {
++            if (This->psi_setfolder) IShellItem_Release(This->psi_setfolder);
++            This->psi_setfolder = folder;
++        }
++        HeapFree(GetProcessHeap(), 0, paths);
++        return S_FALSE;
++    }
 +    if (hr != S_OK) return hr;
 +
 +    for (path = paths; *path; path += lstrlenW(path) + 1) count++;
@@ -339,7 +586,8 @@ index 830d88b..f532503 100644
  
      This->opendropdown_has_selection = FALSE;
  
-+    if ((hr = show_mac_panel(This, hwndOwner)) != E_NOTIMPL)
++    hr = show_mac_panel(This, hwndOwner, TRUE);
++    if (hr != E_NOTIMPL && hr != S_FALSE)
 +        return hr;
 +
      return create_dialog(This, hwndOwner);
@@ -371,12 +619,12 @@ index 3648770..fed8df7 100644
  	window.c \
 +	winemac.drv.spec \
  	winemac.rc
-diff --git a/b/dlls/winemac.drv/cocoa_filepanel.m b/dlls/winemac.drv/cocoa_filepanel.m
+diff --git b/dlls/winemac.drv/cocoa_filepanel.m b/dlls/winemac.drv/cocoa_filepanel.m
 new file mode 100644
-index 0000000..c83c8a5
+index 0000000..d5b83ec
 --- /dev/null
 +++ b/dlls/winemac.drv/cocoa_filepanel.m
-@@ -0,0 +1,218 @@
+@@ -0,0 +1,278 @@
 +/*
 + * MACDRV Cocoa open panel for Windows file dialogs (Riftway)
 + *
@@ -406,6 +654,48 @@ index 0000000..c83c8a5
 +#include "macdrv_cocoa.h"
 +#import "cocoa_app.h"
 +#import "cocoa_event.h"
++
++/* The panel's button that hands the choice to Windows' dialog. */
++@interface RiftwayFilePanelSwitch : NSObject
++{
++@public
++    NSOpenPanel *panel;
++    BOOL chosen;
++}
++- (void)useWindows:(id)sender;
++@end
++
++@implementation RiftwayFilePanelSwitch
++- (void)useWindows:(id)sender
++{
++    chosen = YES;
++    [panel cancel:sender];
++}
++@end
++
++/* "Use the Windows file browser…", in the panel's language: AppKit's, which
++   follows the process's localizations (none for Wine, so English). */
++static NSString *switch_title(void)
++{
++    NSString *language = [NSBundle mainBundle].preferredLocalizations.firstObject ?: @"en";
++    if ([language hasPrefix:@"es"]) return @"Usar el explorador de Windows…";
++    return @"Use the Windows file browser…";
++}
++
++static NSView *switch_view(RiftwayFilePanelSwitch *target)
++{
++    NSButton *button = [NSButton buttonWithTitle:switch_title() target:target action:@selector(useWindows:)];
++    NSView *view;
++    NSRect frame;
++
++    button.bezelStyle = NSBezelStyleRounded;
++    [button sizeToFit];
++    frame = button.frame;
++    view = [[[NSView alloc] initWithFrame:NSMakeRect(0, 0, NSWidth(frame) + 40, NSHeight(frame) + 16)] autorelease];
++    [button setFrameOrigin:NSMakePoint(20, 8)];
++    [view addSubview:button];
++    return view;
++}
 +
 +/* One panel per process: a Windows program shows its file dialogs modally. */
 +static pthread_mutex_t panel_mutex = PTHREAD_MUTEX_INITIALIZER;
@@ -460,6 +750,7 @@ index 0000000..c83c8a5
 +    [types retain];
 +    OnMainThreadAsync(^{
 +        NSOpenPanel *panel = [NSOpenPanel openPanel];
++        RiftwayFilePanelSwitch *switcher = [[RiftwayFilePanelSwitch alloc] init];
 +
 +        panel.canChooseFiles = !(flags & MACDRV_FILE_PANEL_FOLDERS);
 +        panel.canChooseDirectories = (flags & MACDRV_FILE_PANEL_FOLDERS) != 0;
@@ -472,6 +763,9 @@ index 0000000..c83c8a5
 +        [messageString release];
 +        [promptString release];
 +        [types release];
++        switcher->panel = panel;
++        panel.accessoryView = switch_view(switcher);
++        panel.accessoryViewDisclosed = YES;
 +
 +        /* A program may ask for a file before it shows a window: until then
 +           the process is not a foreground app, and the panel, which must
@@ -481,9 +775,20 @@ index 0000000..c83c8a5
 +        [panel center];
 +        [panel beginWithCompletionHandler:^(NSModalResponse response){
 +            NSMutableData *result = nil;
++            int state = MACDRV_FILE_PANEL_CANCELLED;
 +
-+            if (response == NSModalResponseOK)
++            if (switcher->chosen)
 +            {
++                /* Windows' dialog opens where the panel was. */
++                const char *path = panel.directoryURL.fileSystemRepresentation;
++                result = [[NSMutableData alloc] init];
++                if (path) [result appendBytes:path length:strlen(path) + 1];
++                [result appendBytes:"" length:1];
++                state = MACDRV_FILE_PANEL_WINDOWS;
++            }
++            else if (response == NSModalResponseOK)
++            {
++                state = MACDRV_FILE_PANEL_CHOSEN;
 +                result = [[NSMutableData alloc] init];
 +                for (NSURL *url in panel.URLs)
 +                {
@@ -495,8 +800,10 @@ index 0000000..c83c8a5
 +
 +            pthread_mutex_lock(&panel_mutex);
 +            panel_result = result;
-+            panel_state = result ? MACDRV_FILE_PANEL_CHOSEN : MACDRV_FILE_PANEL_CANCELLED;
++            panel_state = state;
 +            pthread_mutex_unlock(&panel_mutex);
++            switcher->panel = nil;
++            [switcher release];
 +        }];
 +        [panel makeKeyAndOrderFront:nil];
 +    });
@@ -512,6 +819,7 @@ index 0000000..c83c8a5
 + * The state of the panel. Once chosen, copies the POSIX paths, each ending
 + * with a NUL and the list with another one, into buffer; *needed is their
 + * size, and MACDRV_FILE_PANEL_PENDING stays the state while they do not fit.
++ * MACDRV_FILE_PANEL_WINDOWS gives the panel's folder alone, the same way.
 + */
 +int macdrv_file_panel_poll(char *buffer, unsigned int size, unsigned int *needed)
 +{
@@ -520,7 +828,7 @@ index 0000000..c83c8a5
 +    pthread_mutex_lock(&panel_mutex);
 +    state = panel_state;
 +    *needed = 0;
-+    if (state == MACDRV_FILE_PANEL_CHOSEN)
++    if (state == MACDRV_FILE_PANEL_CHOSEN || state == MACDRV_FILE_PANEL_WINDOWS)
 +    {
 +        *needed = panel_result.length;
 +        if (panel_result.length <= size)
@@ -596,7 +904,7 @@ index 0000000..c83c8a5
 +    return 0;
 +}
 diff --git a/dlls/winemac.drv/dllmain.c b/dlls/winemac.drv/dllmain.c
-index 2d15f12..7f257c5 100644
+index 2d15f12..481f9ec 100644
 --- a/dlls/winemac.drv/dllmain.c
 +++ b/dlls/winemac.drv/dllmain.c
 @@ -23,11 +23,13 @@
@@ -613,7 +921,7 @@ index 2d15f12..7f257c5 100644
  #include "wine/debug.h"
  
  WINE_DEFAULT_DEBUG_CHANNEL(macdrv);
-@@ -455,6 +457,176 @@ static NTSTATUS WINAPI macdrv_regsetvalueexa(void *arg, ULONG size)
+@@ -455,6 +457,206 @@ static NTSTATUS WINAPI macdrv_regsetvalueexa(void *arg, ULONG size)
  }
  
  
@@ -657,6 +965,8 @@ index 2d15f12..7f257c5 100644
 + * for any file. On S_OK *paths is a double-NUL-terminated list of DOS paths,
 + * freed with HeapFree. HRESULT_FROM_WIN32(ERROR_CANCELLED) if the user
 + * cancelled; E_NOTIMPL if the panel cannot be shown (the caller shows its own).
++ * S_FALSE if the user asked for Windows' dialog: *paths is then the panel's
++ * folder, when the bottle's drives reach it, or NULL.
 + */
 +HRESULT CDECL __wine_macdrv_file_panel(HWND owner, DWORD flags, const WCHAR *message, const WCHAR *prompt,
 +                                       const WCHAR *extensions, WCHAR **paths)
@@ -675,7 +985,8 @@ index 2d15f12..7f257c5 100644
 +    *paths = NULL;
 +
 +    /* For runtime tests: RIFTWAY_MAC_FILE_DIALOG_TEST names the POSIX paths the
-+       panel would give, separated by '|', and no panel shows. */
++       panel would give, separated by '|', and no panel shows; "windows:" and a
++       folder is the panel's button for Windows' dialog, used in that folder. */
 +    {
 +        WCHAR test[1024];
 +        DWORD len = GetEnvironmentVariableW(L"RIFTWAY_MAC_FILE_DIALOG_TEST", test, ARRAY_SIZE(test));
@@ -687,6 +998,11 @@ index 2d15f12..7f257c5 100644
 +            buffer[size] = 0;
 +            for (char *c = buffer; *c; c++) if (*c == '|') *c = 0;
 +            poll.state = MACDRV_FILE_PANEL_CHOSEN;
++            if (!strncmp(buffer, "windows:", 8))
++            {
++                memmove(buffer, buffer + 8, strlen(buffer + 8) + 2);
++                poll.state = MACDRV_FILE_PANEL_WINDOWS;
++            }
 +            goto chosen;
 +        }
 +    }
@@ -742,6 +1058,28 @@ index 2d15f12..7f257c5 100644
 +    if (quit) PostQuitMessage(quit_code);
 +
 +chosen:
++    if (poll.state == MACDRV_FILE_PANEL_WINDOWS)
++    {
++        /* Only a folder the drives reach: Windows' dialog cannot show another. */
++        WCHAR *dos = buffer[0] ? wine_get_dos_file_name(buffer) : NULL;
++        HeapFree(GetProcessHeap(), 0, buffer);
++        if (dos && !(dos[0] && dos[1] == ':' && dos[2] == '\\'))
++        {
++            HeapFree(GetProcessHeap(), 0, dos);
++            dos = NULL;
++        }
++        if (dos)
++        {
++            SIZE_T len = lstrlenW(dos) + 1;
++            WCHAR *larger = HeapReAlloc(GetProcessHeap(), 0, dos, (len + 1) * sizeof(WCHAR));
++            if (larger) larger[len] = 0;
++            else HeapFree(GetProcessHeap(), 0, dos);
++            dos = larger;
++        }
++        TRACE("Windows' dialog asked for, in %s\n", debugstr_w(dos));
++        *paths = dos;
++        return S_FALSE;
++    }
 +    if (poll.state != MACDRV_FILE_PANEL_CHOSEN)
 +    {
 +        HeapFree(GetProcessHeap(), 0, buffer);
@@ -790,12 +1128,12 @@ index 2d15f12..7f257c5 100644
  static BOOL process_attach(void)
  {
      struct init_params params;
-diff --git a/b/dlls/winemac.drv/filepanel.h b/dlls/winemac.drv/filepanel.h
+diff --git b/dlls/winemac.drv/filepanel.h b/dlls/winemac.drv/filepanel.h
 new file mode 100644
-index 0000000..0db3234
+index 0000000..0c76e14
 --- /dev/null
 +++ b/dlls/winemac.drv/filepanel.h
-@@ -0,0 +1,22 @@
+@@ -0,0 +1,24 @@
 +/*
 + * Riftway: constants shared by the Cocoa open panel and its Windows side
 + *
@@ -813,6 +1151,8 @@ index 0000000..0db3234
 +    MACDRV_FILE_PANEL_PENDING,
 +    MACDRV_FILE_PANEL_CHOSEN,
 +    MACDRV_FILE_PANEL_CANCELLED,
++    /* The user asked for Windows' dialog: the result is the panel's folder. */
++    MACDRV_FILE_PANEL_WINDOWS,
 +};
 +#define MACDRV_FILE_PANEL_MULTIPLE 0x1
 +#define MACDRV_FILE_PANEL_FOLDERS  0x2
@@ -945,7 +1285,7 @@ index 211b5a4..0ee5cad 100644
  /* macdrv_app_icon result */
  struct app_icon_entry
  {
-diff --git a/b/dlls/winemac.drv/winemac.drv.spec b/dlls/winemac.drv/winemac.drv.spec
+diff --git b/dlls/winemac.drv/winemac.drv.spec b/dlls/winemac.drv/winemac.drv.spec
 new file mode 100644
 index 0000000..d04a6ed
 --- /dev/null

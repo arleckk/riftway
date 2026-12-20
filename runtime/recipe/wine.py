@@ -80,7 +80,8 @@ RIFTWAY_PATCHES = [
     ('wine-cursor-other-process.patch', '1913e106477de11e697ab7fe2a6e667cb771b5c13f61030e769a7e5284821806'),
     # The Mac's open panel for Windows file dialogs (IFileOpenDialog, GetOpenFileName): a file
     # outside the bottle's drives reaches the program as a link in %USERPROFILE%\Mac Files.
-    ('wine-mac-file-panel.patch', 'ed448acadd83de5d4ac9d958b894d27842c156770b84e76496e77644f53d8494'),
+    # Each dialog has a button for the other; HKCU\Software\Riftway FileDialog picks the first.
+    ('wine-mac-file-panel.patch', 'cd71f64781b56a8e62126c0e826a7fdfaf1fe7478bf82a43440507cc34ac2176'),
 ]
 # A string each patch adds, checked in the patched tree: a patch that silently did not
 # apply fails the build instead of shipping without it.
@@ -102,7 +103,7 @@ APPLIED = {
     'wine-dcomp.patch': ('dlls/dcomp/compose.c', 'IRiftwayCompositionSwapChain'),
     'wine-shm-surface-flush-lock.patch': ('dlls/win32u/dce.c', 'user_lock_is_held()'),
     'wine-cursor-other-process.patch': ('dlls/win32u/cursoricon.c', 'get_local_cursor( window, handle )'),
-    'wine-mac-file-panel.patch': ('dlls/comdlg32/filedlg.c', 'mac_panel_open(info)'),
+    'wine-mac-file-panel.patch': ('dlls/comdlg32/filedlg.c', 'filedlg_mac_button(hwnd, fodInfos)'),
 }
 BUILD_PATH = '/build/riftway'
 # PE modules carry this date instead of the build's (runtime/sources.lock.json).
@@ -167,7 +168,8 @@ def patched_wine(work):
             raise RuntimeError('Riftway patch changed (update its hash): ' + name)
         patches.append(patch)
     marker = work / 'sources/wine-patches.json'
-    wanted = json.dumps([p.name for p in patches]) + '\n'
+    # Names and hashes: a patch changed under the same name must rebuild the tree too.
+    wanted = json.dumps([[p.name, sha(p)] for p in patches]) + '\n'
     if (work / 'sources/wine').exists() and not (marker.exists() and marker.read_text() == wanted):
         shutil.rmtree(work / 'sources/wine')
     marker.unlink(missing_ok=True)

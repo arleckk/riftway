@@ -62,6 +62,7 @@ PATCH_MARKERS = [
     ('lib/wine/i386-windows/comdlg32.dll', '__wine_macdrv_file_panel'),     # wine-mac-file-panel (Riftway)
     ('lib/wine/x86_64-windows/winemac.drv', '__wine_macdrv_file_panel'),    # wine-mac-file-panel (Riftway)
     ('lib/wine/x86_64-unix/winemac.so', 'UniformTypeIdentifiers'),          # wine-mac-file-panel (Riftway)
+    ('lib/wine/x86_64-unix/winemac.so', 'RiftwayFilePanelSwitch'),          # wine-mac-file-panel (Riftway)
     ('lib/wine/x86_64-windows/dxgi.dll', 'only Direct3D 11 devices are supported'),   # dxmt-composition-swapchain (Riftway)
 ]
 PROOFS = ['wine-build-proof.json', 'dxmt-build-proof.json', 'native-build-proof.json', 'media-build-proof.json',

@@ -475,14 +475,45 @@ public struct Library: Sendable {
     /// bottle). The bottle's programs must be closed; Wine updates the prefix
     /// itself the next time it starts. Returns the entry on the new runtime;
     /// its settings and bridges still name the old one until rewritten.
+    /// `followsNewest`, when given, also sets whether the bottle keeps moving
+    /// to newer runtimes.
     @discardableResult
-    public func move(_ entry: LibraryEntry, toRuntime version: String) throws -> LibraryEntry {
+    public func move(_ entry: LibraryEntry, toRuntime version: String, followsNewest: Bool? = nil) throws -> LibraryEntry {
         guard let installed = home.runtime(version: version) else { throw RuntimeChangeError.notInstalled(version) }
         var record = current(entry)?.record ?? entry.record
         record.runtimeVersion = version
+        if let followsNewest { record.followsNewestRuntime = followsNewest }
         try BottleSetup(runtime: installed.runtime, root: entry.root, options: record.options, runtimeVersion: version).isolate()
         try save(record, in: entry.root)
         return current(entry) ?? entry
+    }
+
+    /// The newest installed release runtime a bottle that follows it should move to, or
+    /// nil: it stays (pinned, or already there). Never an older one: a runtime
+    /// installed by hand with a lower version does not move anything back.
+    /// `undecided`: what a bottle from before the question follows.
+    public func newestRuntime(for entry: LibraryEntry, undecided: Bool) -> String? {
+        guard entry.record.followsNewestRuntime ?? undecided,
+              let newest = releasedRuntimes().first,
+              newest.compare(entry.record.runtimeVersion, options: .numeric) == .orderedDescending
+        else { return nil }
+        return newest
+    }
+
+    /// Installed runtimes no bottle uses, to delete: never the newest or the
+    /// one before it (a game moved to the newest can go back), never one the
+    /// player named otherwise than `rw-X.Y.Z`, and none at all while a
+    /// location is disconnected, whose bottles may use any of them.
+    public func unusedRuntimes(entries: [LibraryEntry]? = nil, disconnected: [BottleLocations.Folder]? = nil) -> [String] {
+        guard (disconnected ?? disconnectedFolders()).isEmpty else { return [] }
+        let used = Set((entries ?? self.entries()).map(\.record.runtimeVersion))
+        return releasedRuntimes().dropFirst(2).filter { !used.contains($0) }
+    }
+
+    /// Installed runtimes named as releases are (`rw-X.Y.Z`), newest first: a
+    /// test build (`rw-0.1.11-spike`) is never what bottles follow.
+    func releasedRuntimes() -> [String] {
+        home.installedRuntimes().map(\.version).filter { $0.wholeMatch(of: /rw-\d+\.\d+\.\d+/) != nil }
     }
 
     /// Discovers what the bottle gained since its baseline and records it in

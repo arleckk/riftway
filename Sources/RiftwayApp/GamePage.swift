@@ -264,8 +264,9 @@ private struct SummaryTab: View {
                 controlFact(layout),
                 Fact(label: "Runtime", value: entry.record.runtimeVersion,
                      detail: entry.runtime == nil ? tr("No está instalado")
-                        : library.runtimes.first.flatMap { $0.version == entry.record.runtimeVersion ? nil
-                            : tr("Hay uno más reciente; se cambia en Avanzado") }),
+                        : (entry.record.followsNewestRuntime ?? library.undecidedFollows) ? tr("Siempre el más reciente")
+                        : library.runtimes.first?.version == entry.record.runtimeVersion ? tr("Fijo en esta versión")
+                        : tr("Fijo; hay uno más reciente en Avanzado")),
                 Fact(label: tr("Modo diagnóstico"), value: options.diagnostics ? tr("Encendido") : tr("Apagado"),
                      detail: options.diagnostics ? tr("Cada sesión deja un log") : nil),
             ])
@@ -451,13 +452,21 @@ private struct AdvancedTab: View {
         }
     }
 
-    /// The bottle's runtime, among those installed (newest first).
+    /// "Always the newest" for a game that follows it.
+    private static let newestTag = "\u{1}newest"
+
+    /// The bottle's runtime: always the newest, or one of those installed (newest first).
     @ViewBuilder private var runtimePicker: some View {
         let current = entry.record.runtimeVersion
         let installed = library.runtimes.map(\.version)
         let newest = installed.first
+        let follows = entry.record.followsNewestRuntime ?? library.undecidedFollows
         let busy = library.changingRuntime.contains(entry.root)
-        Picker("Runtime", selection: Binding(get: { current }, set: { library.setRuntime(entry, $0) })) {
+        Picker("Runtime", selection: Binding(get: { follows ? Self.newestTag : current }, set: { choice in
+            if choice == Self.newestTag { library.setFollowsNewest(entry, true) } else { library.setRuntime(entry, choice) }
+        })) {
+            Text("Siempre el más reciente").tag(Self.newestTag)
+            Divider()
             ForEach(installed, id: \.self) { version in
                 Text(version == newest ? tr("\(version) (el más reciente)") : version).tag(version)
             }
@@ -470,13 +479,31 @@ private struct AdvancedTab: View {
         Group {
             if busy {
                 Text("Cambiando el runtime…")
+            } else if follows {
+                Text("Usa \(current). Cuando instales uno nuevo, el juego se pasa a él solo; la primera vez que abra después tarda un poco más.")
             } else if let newest, newest != current {
-                Text("Hay uno más reciente: \(newest). Cámbialo con el juego cerrado; la primera vez que abra después tarda un poco más.")
+                Text("Se queda en \(current) aunque hay uno más reciente, \(newest). Elige «Siempre el más reciente» para pasarlo.")
             } else {
-                Text("El runtime es el Windows de Riftway: Wine, DXMT y los decodificadores de video.")
+                Text("Se queda en \(current) aunque instales uno nuevo. Sirve si un runtime nuevo le falla al juego.")
             }
         }
         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// The dialog "Open" shows first: needs a runtime with the Finder panel's switch.
+    @ViewBuilder private var fileDialogPicker: some View {
+        let supported = entry.record.runtimeVersion.compare("rw-0.1.18", options: .numeric) != .orderedAscending
+        Picker("Abrir archivos con", selection: Binding(
+            get: { entry.record.options.fileDialog ?? .finder }, set: { library.setFileDialog(entry, $0 == .finder ? nil : $0) })) {
+            Text("Finder").tag(FileDialog.finder)
+            Text("Explorador de Windows").tag(FileDialog.windows)
+        }
+        .fixedSize()
+        .disabled(!supported)
+        Text(supported
+             ? "Lo que se abre primero cuando el juego pide un archivo. Cada uno tiene un botón para pasar al otro."
+             : "Necesita el runtime rw-0.1.18 o más nuevo; cámbialo arriba.")
+            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
     }
 
     /// A DPI as Windows names its scaling: 96 is 100 %.
@@ -520,6 +547,7 @@ private struct AdvancedTab: View {
                      ? "OpenGL 4.3 con Mesa para \(entry.openGLPrograms.joined(separator: ", ")). Para juegos que piden más de lo que da Apple (-opengl en Unreal). Cierra el juego antes de cambiarlo."
                      : "Zink da OpenGL 4.3 con Mesa sobre Vulkan, para juegos que piden más de lo que da Apple. Experimental.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                fileDialogPicker
                 Picker("Tamaño de la interfaz", selection: Binding(
                     get: { entry.record.options.appDPI?.dpi }, set: { library.setInterfaceDPI(entry, $0) })) {
                     Text("Lo que diga el perfil (\(Self.scale(entry.profileInterfaceDPI)))").tag(Int?.none)

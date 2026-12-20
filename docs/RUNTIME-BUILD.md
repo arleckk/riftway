@@ -256,6 +256,18 @@ tengan alguna. `rw-0.1.4-spike` se desinstaló; ninguna botella lo usaba.
    el parche lo pasa a primer plano antes de mostrarlo. Probado en el launcher de OPD con
    clics reales y con programas de prueba (uno, varios, carpeta, búfer chico, cancelar).
 
+   **Los dos diálogos, con un botón para pasar al otro (`rw-0.1.18`, 2026-12-19).** El panel de
+   la Mac lleva el botón "Use the Windows file browser…" (en el idioma del panel: el de AppKit
+   para el proceso, que con Wine es inglés); abre el diálogo de Wine en la carpeta del panel, si
+   las unidades de la botella llegan a ella. El diálogo de Wine usa su botón de Ayuda, que esos
+   diálogos nunca muestran, como "Finder…": se oculta mientras el panel está abierto, termina con
+   lo que se eligió ahí y vuelve si el panel se cancela. Qué sale primero lo decide
+   `HKCU\Software\Riftway` `FileDialog` (`finder`, el predeterminado, o `windows`), que Riftway
+   escribe desde "Abrir archivos con" en la pestaña Avanzado del juego; se lee en cada diálogo,
+   así que cambia también con el juego abierto. En las pruebas, `RIFTWAY_MAC_FILE_DIALOG_TEST`
+   acepta `windows:` y una carpeta (el botón del panel), y los programas de prueba presionan
+   "Finder…" o cancelan el diálogo de Wine.
+
 ---
 
 ## 1. Entradas fijadas y herramientas

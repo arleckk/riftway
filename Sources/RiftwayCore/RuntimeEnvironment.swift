@@ -25,6 +25,12 @@ public enum OpenGL: String, Codable, CaseIterable, Sendable {
     case apple, zink
 }
 
+/// The dialog a game's "Open" shows first (rw-0.1.18 and newer): macOS's
+/// open panel, the default, or Wine's own. Each has a button for the other.
+public enum FileDialog: String, Codable, CaseIterable, Sendable {
+    case finder, windows
+}
+
 /// Per-game switches the runtime's patches read from the environment. Empty
 /// lists leave a patch inert, which is the default for every game.
 public struct GameOptions: Sendable, Codable, Equatable {
@@ -57,6 +63,8 @@ public struct GameOptions: Sendable, Codable, Equatable {
     public var programFrameRateLimits: [String: Int] = [:]
     /// Metal's performance HUD (FPS, frame and GPU time, memory) with DXMT's lines.
     public var metalHUD = false
+    /// The dialog "Open" shows first (nil: Finder's), from the bottle's registry.
+    public var fileDialog: FileDialog?
 
     public init() {}
 
@@ -66,6 +74,7 @@ public struct GameOptions: Sendable, Codable, Equatable {
             && a.appDPI?.programs == b.appDPI?.programs && a.dllOverrides == b.dllOverrides && a.environment == b.environment
             && a.programDllOverrides == b.programDllOverrides && a.diagnostics == b.diagnostics
             && a.frameRateLimit == b.frameRateLimit && a.programFrameRateLimits == b.programFrameRateLimits && a.metalHUD == b.metalHUD
+            && a.fileDialog == b.fileDialog
     }
 
     /// These options under `player`'s: lists are joined, the player's values
@@ -87,12 +96,13 @@ public struct GameOptions: Sendable, Codable, Equatable {
         result.frameRateLimit = player.frameRateLimit ?? frameRateLimit
         result.programFrameRateLimits.merge(player.programFrameRateLimits) { $1 }
         result.metalHUD = player.metalHUD
+        result.fileDialog = player.fileDialog ?? fileDialog
         return result
     }
 
     enum CodingKeys: String, CodingKey {
         case mouselook, gameMode, direct3D11, openGL, openGLPrograms, appDPI, appDPIPrograms, dllOverrides, programDllOverrides, environment, diagnostics
-        case frameRateLimit, programFrameRateLimits, metalHUD
+        case frameRateLimit, programFrameRateLimits, metalHUD, fileDialog
     }
 
     public init(from decoder: Decoder) throws {
@@ -112,6 +122,7 @@ public struct GameOptions: Sendable, Codable, Equatable {
         frameRateLimit = try c.decodeIfPresent(Int.self, forKey: .frameRateLimit)
         programFrameRateLimits = try c.decodeIfPresent([String: Int].self, forKey: .programFrameRateLimits) ?? [:]
         metalHUD = try c.decodeIfPresent(Bool.self, forKey: .metalHUD) ?? false
+        fileDialog = try c.decodeIfPresent(FileDialog.self, forKey: .fileDialog)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -130,6 +141,7 @@ public struct GameOptions: Sendable, Codable, Equatable {
         try c.encodeIfPresent(frameRateLimit, forKey: .frameRateLimit)
         if !programFrameRateLimits.isEmpty { try c.encode(programFrameRateLimits, forKey: .programFrameRateLimits) }
         if metalHUD { try c.encode(metalHUD, forKey: .metalHUD) }
+        try c.encodeIfPresent(fileDialog, forKey: .fileDialog)
     }
 }
 

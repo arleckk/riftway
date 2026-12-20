@@ -210,10 +210,36 @@ def smoke(version):
         code, out = wine('cmd.exe', '/c', 'set RIFTWAY_MAC_FILE_DIALOG_TEST=' + '^|'.join(map(str, chosen))
                          + '&& C:\\probes\\' + probe)
         results[name] = json.loads(out.splitlines()[-1]) if code == 0 and out else {'exit': code, 'output': out}
+    # Each dialog's button for the other: the panel's "Windows" button ("windows:" and its folder)
+    # opens Wine's dialog there; Wine's "Finder…" button opens the panel. The probes' "cancel"
+    # reads and cancels Wine's dialog, "finder" presses its button. With FileDialog = "windows"
+    # in the bottle's registry, Wine's dialog opens first.
+    probes = bottle / 'prefix/drive_c/probes'
+    for name, probe, chosen in (('panel_to_windows', 'filedialog_probe.exe cancel', 'windows:' + str(probes)),
+                                ('panel_old_to_windows', 'ofn_probe.exe cancel', 'windows:' + str(probes))):
+        code, out = wine('cmd.exe', '/c', 'set RIFTWAY_MAC_FILE_DIALOG_TEST=' + chosen + '&& C:\\probes\\' + probe)
+        # filedialog_probe exits with 2 when the dialog is cancelled, as these are.
+        results[name] = json.loads(out.splitlines()[-1]) if code in (0, 2) and out else {'exit': code, 'output': out}
+    wine('reg.exe', 'add', 'HKCU\\Software\\Riftway', '/v', 'FileDialog', '/t', 'REG_SZ', '/d', 'windows', '/f')
+    for name, probe in (('windows_first_to_finder', 'filedialog_probe.exe finder'),
+                        ('windows_first_old_to_finder', 'ofn_probe.exe a finder')):
+        code, out = wine('cmd.exe', '/c', 'set RIFTWAY_MAC_FILE_DIALOG_TEST=' + str(outside / 'backup.nox')
+                         + '&& C:\\probes\\' + probe)
+        results[name] = json.loads(out.splitlines()[-1]) if code == 0 and out else {'exit': code, 'output': out}
+    wine('reg.exe', 'delete', 'HKCU\\Software\\Riftway', '/v', 'FileDialog', '/f')
     panel = results['file_panel'].get('items') or [{}]
     old = results['file_panel_old_multiple']
-    panel_ok = (panel[0].get('path') == 'C:\\users\\crossover\\Mac Files\\backup.nox' and panel[0].get('head') == 'NOXBACKU'
-                and old.get('ok') == 1 and old.get('file') == ['C:\\users\\crossover\\Mac Files', 'backup.nox', 'notes.txt'])
+    mac_file = 'C:\\users\\crossover\\Mac Files\\backup.nox'
+    to_windows, old_to_windows = results['panel_to_windows'], results['panel_old_to_windows']
+    to_finder, old_to_finder = results['windows_first_to_finder'], results['windows_first_old_to_finder']
+    panel_ok = (panel[0].get('path') == mac_file and panel[0].get('head') == 'NOXBACKU'
+                and old.get('ok') == 1 and old.get('file') == ['C:\\users\\crossover\\Mac Files', 'backup.nox', 'notes.txt']
+                and to_windows.get('wine_dialog') is True and to_windows.get('folder') == 'C:\\probes'
+                and to_windows.get('button') == 'Finder\u2026'
+                and old_to_windows.get('wine_dialog') is True and old_to_windows.get('wine_folder') == 'C:\\probes'
+                and to_finder.get('wine_dialog') is True and (to_finder.get('items') or [{}])[0].get('path') == mac_file
+                and old_to_finder.get('wine_dialog') is True and old_to_finder.get('ok') == 1
+                and old_to_finder.get('file') == [mac_file])
     print(json.dumps(results, indent=2))
     ok = ('Windows' in ver and results['z_drive_removed'] and results['wow64_probe'].get('wow64') is True
           and results['d3d11_probe'].get('ok') is True and results['media_probe'].get('ok') is True and panel_ok)
